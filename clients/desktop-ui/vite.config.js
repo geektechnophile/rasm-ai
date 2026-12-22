@@ -15,5 +15,14 @@ export default defineConfig({
       "/internal": { target: "http://127.0.0.1:8400", changeOrigin: true, headers: { Origin: "app://jarvis" } },
     },
   },
+  // The same proxy for the production bundle: npm run preview serves dist/ to the browser.
+  preview: {
+    host: "0.0.0.0",
+    allowedHosts: true,
+    proxy: {
+      "/v1": { target: "http://127.0.0.1:8400", changeOrigin: true, ws: true, headers: { Origin: "app://jarvis" } },
+      "/internal": { target: "http://127.0.0.1:8400", changeOrigin: true, headers: { Origin: "app://jarvis" } },
+    },
+  },
   build: { outDir: "dist" },
 });
