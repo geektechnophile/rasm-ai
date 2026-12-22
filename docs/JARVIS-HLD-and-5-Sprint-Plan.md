@@ -879,11 +879,14 @@ cd ~ && git clone -b arena/e0a1744f-rasm-ai https://github.com/geektechnophile/r
 
 1. `docker compose up -d`, then `scripts/verify_airgap.sh`. Every JARVIS line must say `SEALED`.
 2. `scripts/test.sh` runs the automated tests in a container, without network and without GPU. Then `scripts/check_sprint1.sh` with airplane mode on runs the whole Sprint 1 exit gate and writes its report to `data/reports/`.
-3. Build and open the desktop app, write down the recovery code and do the first-run interview:
+3. Build and open the desktop app, write down the recovery code and do the first-run interview. A fresh Ubuntu needs Electron's libraries first (one time); WSLg draws the window on the Windows desktop and shares WSL's localhost, so the app reaches the gateway at `127.0.0.1:8400` by itself:
 
 ```bash
+sudo apt update && sudo apt install -y libnss3 libnspr4 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2   libgtk-3-0 libgbm1 libasound2 libx11-xcb1 libxcomposite1 libxdamage1 libxfixes3 libxrandr2   libxkbcommon0 libxss1 libpango-1.0-0 libcairo2 libatspi2.0-0
 cd clients/desktop-ui && npm ci && npm run build && npm run electron
 ```
+
+If the window still does not open, run `wsl --update` in Windows (WSLg is part of current WSL). The `npm audit` warnings are in development dependencies only and do not reach the app.
 
 4. Pair the phone (the dashboard's QR code), then the watch (through the phone). When the apps are built: `cd clients/android && npm test`, then `adb install -r` each APK.
 
