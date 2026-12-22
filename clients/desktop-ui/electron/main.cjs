@@ -27,14 +27,15 @@ app.whenReady().then(() => {
     const url = new URL(request.url);
     let name = url.pathname;
     // The page lives on app:// and calls its own gateway with relative URLs. Forward those.
-    if (name.startsWith("/v1/")) {
+    if (name.startsWith("/v1/") || name.startsWith("/avatar") || name.startsWith("/internal/v1/avatar")) {
+      const target = name.startsWith("/v1/") ? API : "127.0.0.1:8765";
       try {
         const headers = {};
         for (const [k, v] of request.headers) {
           if (!["host", "origin", "connection", "content-length"].includes(k)) headers[k] = v;
         }
         const method = request.method || "GET";
-        const r = await fetch(`http://${API}${name}${url.search}`, {
+        const r = await fetch(`http://${target}${name}${url.search}`, {
           method, headers,
           body: method === "GET" || method === "HEAD" ? undefined : await request.arrayBuffer(),
         });
