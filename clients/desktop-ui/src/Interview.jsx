@@ -57,6 +57,7 @@ export default function Interview({ onDone }) {
 
   const save = async () => {
     setSaving(true);
+    try {
     const token = localStorage.getItem("jarvis.token") ?? "";
     const headers = { "Content-Type": "application/json", Authorization: `Bearer ${token}` };
     for (const [i, p] of PRINCIPLES.entries()) {
@@ -73,8 +74,10 @@ export default function Interview({ onDone }) {
           title, domain: g.domain, cadence_days: g.cadence_days ?? 7, target_date: g.target_date ?? null }) });
       }
     }
-    setSaving(false);
-    onDone();
+    } catch (e) { console.error(e); } finally {
+      setSaving(false);
+      onDone();                 // always remember: the interview must never come back unasked
+    }
   };
 
   if (step === -1) {
@@ -97,6 +100,8 @@ export default function Interview({ onDone }) {
     return (
       <div className="interview">
         <h1>Before we start</h1>
+        <p style={{ opacity: 0.7 }}>These five principles and three goals are optional — answer any,
+          or none. You can change them later; JARVIS will not ask again.</p>
         {!vault ? <p>Looking for the memory...</p> : vault.exists ? (
           <>
             <p>This memory already exists. Give JARVIS the master key or the recovery code and this
@@ -109,7 +114,7 @@ export default function Interview({ onDone }) {
             {error && <p style={{ color: "#f87171" }}>{error}</p>}
             <footer>
               <button onClick={secret.trim() ? pair : () => setStep(0)}>Next</button>
-              <button className="ghost" onClick={onDone}>Skip the interview</button>
+              <button className="ghost" onClick={onDone}>Skip for now (all optional)</button>
             </footer>
           </>
         ) : (
@@ -119,7 +124,7 @@ export default function Interview({ onDone }) {
             {error && <p style={{ color: "#f87171" }}>{error}</p>}
             <footer>
               <button onClick={create}>Create the encrypted memory</button>
-              <button className="ghost" onClick={onDone}>Skip the interview</button>
+              <button className="ghost" onClick={onDone}>Skip for now (all optional)</button>
             </footer>
           </>
         )}

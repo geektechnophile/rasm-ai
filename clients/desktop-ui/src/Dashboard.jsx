@@ -182,7 +182,9 @@ export default function Dashboard({ jarvis }) {
       <aside className="panels">
         <nav>
           {["goals", "principles", "proposals", "whisper", "runlog", "devices"].map((id) => (
-            <button key={id} className={tab === id ? "on" : ""} onClick={() => setTab(id)}>{id}</button>
+            <button key={id} title={id} aria-label={id} className={tab === id ? "on" : ""} onClick={() => setTab(id)}>
+              {{ goals: "🎯", principles: "⚖️", proposals: "✅", whisper: "🌙", runlog: "🧩", devices: "📱" }[id] ?? "•"}
+            </button>
           ))}
         </nav>
 

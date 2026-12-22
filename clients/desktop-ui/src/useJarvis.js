@@ -40,6 +40,14 @@ export default function useJarvis() {
     return () => { clearTimeout(retry); socket?.close(); };
   }, []);
 
+  // Browsers keep an AudioContext suspended until a gesture. Resume it on the first touch.
+  useEffect(() => {
+    const wake = () => audio.current.ctx?.resume?.();
+    window.addEventListener("pointerdown", wake);
+    window.addEventListener("keydown", wake);
+    return () => { window.removeEventListener("pointerdown", wake); window.removeEventListener("keydown", wake); };
+  }, []);
+
   // ---- the report: idle time, mains power, and (Electron only) the GPU ----
   useEffect(() => {
     const touch = () => { lastInput.current = Date.now(); };
@@ -92,6 +100,7 @@ export default function useJarvis() {
     if (!speakerOn) return;
     const Ctx = window.AudioContext || window.webkitAudioContext;
     const ctx = audio.current.ctx ?? (audio.current.ctx = new Ctx());
+    if (ctx.state === "suspended") ctx.resume();        // or the sound stays silent
     const bytes = Uint8Array.from(atob(chunk.audio), (c) => c.charCodeAt(0));
     const pcm = new Int16Array(bytes.buffer);
     const buffer = ctx.createBuffer(1, pcm.length, chunk.sample_rate);
@@ -127,8 +136,17 @@ export default function useJarvis() {
       setMicOn(false);
       return;
     }
-    const stream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1, sampleRate: 16000 } });
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1, sampleRate: 16000 } });
+    } catch (e) {
+      setMicOn(false);
+      setMessages((m) => [...m, { role: "error", text:
+        `No microphone (${e.name}). On WSL the mic must be passed through from Windows; otherwise use the phone.` }]);
+      return;
+    }
+    stopPlayback();                                     // barge in: the owner talks, JARVIS listens
     const Ctx = window.AudioContext || window.webkitAudioContext;
     const ctx = audio.current.ctx ?? (audio.current.ctx = new Ctx());
     const source = ctx.createMediaStreamSource(stream);
@@ -147,7 +165,10 @@ export default function useJarvis() {
       }
     };
     source.connect(node);
-    node.connect(ctx.destination);
+    const mute = ctx.createGain();                      // the mic must never feed the speakers
+    mute.gain.value = 0;
+    node.connect(mute);
+    mute.connect(ctx.destination);
     audio.current.live = { stream, node, source };
     setMicOn(true);
     setExpression((e) => ({ ...(e ?? {}), state: "listening", ears: "pulse", eyes: "neutral" }));
