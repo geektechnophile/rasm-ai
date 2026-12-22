@@ -3,7 +3,9 @@
    in, sentences spoken back with their lip shapes, and talking over JARVIS to stop it. */
 import { useCallback, useEffect, useRef, useState } from "react";
 
-const wsBase = () => `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}`;
+const wsBase = () => location.protocol === "app:"          // the Electron shell
+  ? "ws://127.0.0.1:8400"
+  : `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}`;
 
 export default function useJarvis() {
   const [messages, setMessages] = useState([]);       // the conversation on screen

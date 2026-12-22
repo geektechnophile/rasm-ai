@@ -33,12 +33,14 @@ export default function Interview({ onDone }) {
 
   const create = async () => {
     setError("");
+    try {
     const r = await fetch("/v1/memory/vault/unlock", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ create: true, device_name: "desktop app" }) });
-    const out = await r.json();
+    const out = await r.json().catch(() => ({ error: { message: "The gateway did not answer properly." } }));
     if (out.error) { setError(out.error.message); return; }
     localStorage.setItem("jarvis.token", out.token);   // this device's own token, on this machine only
     setCode(out.recovery_code);
+    } catch (e) { setError(String(e)); }
   };
 
   const pair = async () => {
@@ -47,7 +49,7 @@ export default function Interview({ onDone }) {
     const isKey = /^[0-9a-fA-F]{64}$/.test(text);
     const r = await fetch("/v1/memory/vault/unlock", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ...(isKey ? { key: text } : { recovery_code: text }), device_name: "desktop app" }) });
-    const out = await r.json();
+    const out = await r.json().catch(() => ({ error: { message: "The gateway did not answer properly." } }));
     if (out.error) { setError(out.error.message); return; }
     localStorage.setItem("jarvis.token", out.token);   // a fresh token for this device
     setStep(0);

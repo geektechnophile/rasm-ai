@@ -21,9 +21,29 @@ if (process.platform === "linux" && readFileSync("/proc/version", "utf8").toLowe
 protocol.registerSchemesAsPrivileged([{ scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 
 app.whenReady().then(() => {
-  protocol.handle("app", (request) => {
+  protocol.handle("app", async (request) => {
+    const url = new URL(request.url);
+    let name = url.pathname;
+    // The page lives on app:// and calls its own gateway with relative URLs. Forward those.
+    if (name.startsWith("/v1/")) {
+      try {
+        const headers = {};
+        for (const [k, v] of request.headers) {
+          if (!["host", "origin", "connection", "content-length"].includes(k)) headers[k] = v;
+        }
+        const method = request.method || "GET";
+        const r = await fetch(`http://${API}${name}${url.search}`, {
+          method, headers,
+          body: method === "GET" || method === "HEAD" ? undefined : await request.arrayBuffer(),
+        });
+        return new Response(r.body, { status: r.status, headers: r.headers });
+      } catch {
+        return new Response(JSON.stringify({ error: { code: "E_DOWN", retry: true,
+          message: "JARVIS is not answering. Is it running? (docker compose up -d)" } }),
+          { status: 502, headers: { "Content-Type": "application/json" } });
+      }
+    }
     // Only the app's own files; nothing from the machine, nothing from the internet.
-    let name = new URL(request.url).pathname;
     if (name === "/" || name === "") name = "/index.html";
     const file = path.join(DIST, path.normalize(name).replace(/^(\.\.[/\\])+/, ""));
     if (!file.startsWith(DIST) || !existsSync(file)) return new Response("not found", { status: 404 });
