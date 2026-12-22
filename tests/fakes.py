@@ -97,6 +97,24 @@ SMART_REPLIES = {
 }
 
 
+def extraction_reply(messages):
+    """A stand-in for the progress extraction: wins, from sentences that say so.
+
+    The quote is exactly what the message says, because the engine drops anything else.
+    """
+    import json as _json
+    import re as _re
+    text = next((m["content"] for m in reversed(messages) if m["role"] == "user"), "")
+    words = ("finished", "shipped", "done", "built", "fixed", "completed", "launched", "released")
+    items = []
+    for match in _re.finditer(r"[^.!?]+[.!?]", text):
+        sentence = match.group(0).strip()
+        if any(w in sentence.lower() for w in words):
+            items.append({"kind": "win", "domain": "professional", "text": sentence.rstrip(".!"),
+                          "goal_hint": "", "quote": sentence, "confidence": 0.9})
+    return _json.dumps({"items": items})
+
+
 def smart_reply(messages):
     """A persona-aware answer for the demo stack: the mood line first, then the persona voice.
 
@@ -160,10 +178,10 @@ class FakeOllama:
         self.prompts.append(body)
         if self.replies:
             reply = self.replies.pop(0)
+        elif isinstance(body.get("format"), dict) and "items" in str(body["format"]):
+            reply = extraction_reply(body["messages"])   # the progress check of section 10.4
         elif self.smart:
             reply = smart_reply(body["messages"])
-        elif isinstance(body.get("format"), dict) and "items" in str(body["format"]):
-            reply = '{"items": []}'                  # the progress check: nothing to log
         else:
             reply = "Hello there."
         if isinstance(reply, dict):

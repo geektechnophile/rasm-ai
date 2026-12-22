@@ -2,6 +2,36 @@
    principles, the Morning Whisper, the run log with undo, devices, and the pause switch. */
 import { useEffect, useState } from "react";
 
+function Scoreboard({ token }) {
+  const [board, setBoard] = useState(null);
+  const [needsMe, setNeedsMe] = useState([]);
+  const load = () => {
+    const call = (path) => fetch(path, { headers: { Authorization: `Bearer ${token()}` } }).then((r) => (r.ok ? r.json() : null));
+    call("/v1/memory/scoreboard").then(setBoard);
+    call("/v1/memory/progress?confirm=false").then((rows) => setNeedsMe(rows ?? []));
+  };
+  useEffect(load, []);
+  const confirm = (id, accept) =>
+    fetch(`/v1/memory/progress/${id}/confirm`, {
+      method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token()}` },
+      body: JSON.stringify({ accept }),
+    }).then(load);
+  return (
+    <div className="scoreboard">
+      <div className="states">
+        {["seed", "active", "shipped", "stalled"].map((k) => <span key={k}>{k}: <b>{board?.pipeline[k] ?? 0}</b></span>)}
+        {Object.entries(board?.wins ?? {}).map(([domain, n]) => <span key={domain}>{domain}: <b>{n}</b> win{n === 1 ? "" : "s"}</span>)}
+      </div>
+      {board?.conflicts.map((c) => <p key={c.id} className="conflict">{c.rule}: {c.explanation}</p>)}
+      {needsMe.length > 0 && <h4>is this right?</h4>}
+      {needsMe.map((r) => (
+        <p key={r.id}>{r.kind} — “{r.text}” <button onClick={() => confirm(r.id, true)}>yes</button>
+          <button onClick={() => confirm(r.id, false)}>no</button></p>
+      ))}
+    </div>
+  );
+}
+
 const PERSONAS = [
   ["jarvis", "JARVIS"], ["architect", "Architect"], ["skeptic", "Skeptic"],
   ["lateral", "Lateral"], ["deadpool", "Deadpool"], ["boardroom", "Boardroom"],
@@ -88,6 +118,7 @@ export default function Dashboard({ jarvis }) {
         {tab === "goals" && (
           <div className="panel">
             <h2>Goals & scoreboard</h2>
+            <Scoreboard token={token} />
             {goals.map((g) => (
               <div key={g.id} className="row">
                 <span>{g.title}</span>
@@ -124,7 +155,7 @@ export default function Dashboard({ jarvis }) {
           <div className="panel">
             <h2>Morning Whisper</h2>
             <p className="empty">One whisper in the morning; more only on request (section 11.5).
-              The voice service speaks it in Sprint 4.</p>
+              The voice service can already speak it (Sprint 3); the morning routine itself follows in Sprint 4.</p>
           </div>
         )}
 
