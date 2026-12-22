@@ -11,3 +11,5 @@ pyyaml
 sqlcipher3
 tokenizers
 uvicorn
+faster-whisper
+kokoro-onnx

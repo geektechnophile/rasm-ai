@@ -9,4 +9,9 @@ llm   qwen3.5-text:4b                   a9d0a3e1d8c91732a3812becd31f8d4a8ff57414
 llm   gpt-oss:20b                       8ecb5d4ad6172c63f9cbf1a07a04e525985a8a11a6e516da02b674c4010de716  gpt-oss:20b
 file  bge-small-en-v1.5/model.onnx      828e1496d7fabb79cfa4dcd84fa38625c0d3d21da474a00f08db0f559940cf35  https://huggingface.co/BAAI/bge-small-en-v1.5/resolve/5c38ec7c405ec4b44b94cc5a9bb96e735b38267a/onnx/model.onnx
 file  bge-small-en-v1.5/tokenizer.json  d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66  https://huggingface.co/BAAI/bge-small-en-v1.5/resolve/5c38ec7c405ec4b44b94cc5a9bb96e735b38267a/tokenizer.json
-# The speech models follow in Sprint 3.
+# Sprint 3: the voice. Kokoro speaks; its sound timings drive the lips when the file gives them (11.4).
+file  kokoro-v1.0.onnx                  beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a  https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/kokoro-v1.0.onnx
+file  voices-v1.0.bin                   bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d  https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/voices-v1.0.bin
+# The speech-to-text model is the folder models/small.en/ (Systran/faster-whisper-small.en, int8, from
+# HuggingFace). Its files are pinned here after the first fetch on the laptop: setup prints the digests
+# and refuses to continue until they are written down.

@@ -10,7 +10,7 @@ from common.contracts import Device, Domain, EnergyState, M
 from common.errors import Fault
 from common.service import make_app
 from common.util import tokens
-from memory import backup, store
+from memory import backup, progress_engine, store
 from memory.index import Embedder, Index
 from memory.search import MEMORY, Search
 from memory.vault import Vault, audit, device_for, from_recovery_code, to_recovery_code
@@ -61,6 +61,25 @@ class GoalChange(M):
     cadence_days: Annotated[int, Field(ge=1, le=365)] | None = None
     target_date: str | None = Field(default=None, max_length=10)
     status: Literal["active", "stalled", "done", "dropped"] | None = None
+
+
+class Accept(M):
+    accept: bool = True
+
+
+class ProgressIn(M):
+    """What the LLM found in one message, after the brain checked it (section 10.4)."""
+    text: str
+    items: list[dict]
+    message_id: str | None = None
+    seed_ids: list[str] = []
+
+
+class EnergySample(M):
+    at: str
+    wpm: float = Field(ge=0, le=400)
+    pause_share: float = Field(ge=0, le=1)
+    pitch_sd: float = Field(ge=0)
 
 
 class Forget(M):
@@ -214,6 +233,23 @@ def create_app(data="/data", models="/models", qdrant_url=None, embed=None):
         return {"id": record_id}
 
     # ---------- search, forget, backup ----------
+    # ---------- progress, scoreboard and energy (sections 10.4 and 11.2) ----------
+    @app.get("/v1/memory/scoreboard")
+    def scoreboard(_: Owner):
+        with vault.tx() as db:
+            return progress_engine.scoreboard(db, cfg)
+
+    @app.get("/v1/memory/progress")
+    def progress(_: Owner):
+        with vault.tx() as db:
+            return progress_engine.pending(db)
+
+    @app.post("/v1/memory/progress/{record_id}/confirm")
+    def confirm_progress(record_id: str, body: Accept, who: Owner):
+        with vault.tx() as db:
+            progress_engine.decide(db, record_id, body.accept)
+        return {"id": record_id}
+
     @app.get("/v1/memory/search")
     def find(_: Owner, q: Annotated[str, Field(min_length=1, max_length=2000)], limit: Annotated[int, Field(ge=1, le=20)] = 8):
         items, complete = search.find(q, limit=limit)
@@ -242,6 +278,24 @@ def create_app(data="/data", models="/models", qdrant_url=None, embed=None):
     def auth(body: Token):
         with vault.tx() as db:
             return device_for(db, body.token)
+
+    @app.post("/internal/v1/progress")
+    def progress_items(body: ProgressIn):
+        """Keeps what is quoted and confident, updates seed status, refreshes the conflicts."""
+        with vault.tx() as db:
+            return progress_engine.intake(db, cfg, embed, body.text, body.items,
+                                          message_id=body.message_id, seed_ids=body.seed_ids)
+
+    @app.post("/internal/v1/energy/sample")
+    def energy_sample(body: EnergySample):
+        with vault.tx() as db:
+            progress_engine.save_sample(db, body.at, body.wpm, body.pause_share, body.pitch_sd)
+        return {"saved": True}
+
+    @app.get("/internal/v1/energy/baseline")
+    def energy_baseline():
+        with vault.tx() as db:
+            return progress_engine.energy_baseline(db, cfg)
 
     @app.post("/internal/v1/turn")
     def turn(body: Turn):

@@ -158,7 +158,14 @@ class FakeOllama:
             return JSONResponse({"done": True, "done_reason": "load"})
         self.log.append(f"chat {name}")
         self.prompts.append(body)
-        reply = self.replies.pop(0) if self.replies else (smart_reply(body["messages"]) if self.smart else "Hello there.")
+        if self.replies:
+            reply = self.replies.pop(0)
+        elif self.smart:
+            reply = smart_reply(body["messages"])
+        elif isinstance(body.get("format"), dict) and "items" in str(body["format"]):
+            reply = '{"items": []}'                  # the progress check: nothing to log
+        else:
+            reply = "Hello there."
         if isinstance(reply, dict):
             return JSONResponse(reply, 400)
         return StreamingResponse(self.stream(reply), media_type="application/x-ndjson")
@@ -180,3 +187,29 @@ class FakeOllama:
             self.finished += 1
         finally:
             self.active -= 1
+
+
+class FakeSTT:
+    """Speech to text without a model: one fixed sentence, or a script of them."""
+    def __init__(self, text="I finished the invoice app screen today."):
+        self.text, self.script = text, []
+
+    def transcribe(self, pcm, sample_rate):
+        return (self.script.pop(0) if self.script else self.text), [("today", 1.0, 1.4)]
+
+
+class FakeTTS:
+    """Sound without a model: one second of a quiet tone, and phoneme timings when asked."""
+    def __init__(self, has_timings=True):
+        self.has_timings, self.said = has_timings, []
+
+    def speak(self, text):
+        import numpy as np
+        self.said.append(text)
+        if text == "boom":
+            raise RuntimeError("the fake blew up")
+        seconds = max(0.2, min(2.0, len(text) / 40))
+        t = np.arange(int(16000 * seconds)) / 16000
+        sound = (0.3 * np.sin(2 * 220 * t)).astype("<i2").tobytes()
+        timings = [("h", 0.0, 0.06), ("e", 0.06, 0.14), ("l", 0.14, 0.22), ("o", 0.22, 0.4), (" ", 0.4, seconds)]
+        return sound, 16000, timings if self.has_timings else None

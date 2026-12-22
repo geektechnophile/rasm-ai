@@ -11,7 +11,7 @@ export default function App() {
   return (
     <div className="app">
       <div className="face-canvas">
-        <Face expression={jarvis.expression} persona={jarvis.messages.at(-1)?.persona ?? "jarvis"} />
+        <Face expression={jarvis.expression} persona={jarvis.messages.at(-1)?.persona ?? "jarvis"} lips={jarvis.lips} />
       </div>
       {interviewed
         ? <Dashboard jarvis={jarvis} />

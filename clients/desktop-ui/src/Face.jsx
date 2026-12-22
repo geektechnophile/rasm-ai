@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 
 const EYE = { x: 145, y: 105, r: 34 };
 
-export default function Face({ expression, persona = "jarvis" }) {
+export default function Face({ expression, persona = "jarvis", lips: schedule = null }) {
   const gaze = useRef({ x: 0, y: 0 });
   const smooth = useRef({ x: 0, y: 0 });
   const blink = useRef({ phase: 0, at: 1.2 });
@@ -21,7 +21,7 @@ export default function Face({ expression, persona = "jarvis" }) {
   const nose = expression?.nose ?? "neutral";
   const lips = expression?.lips ?? "rest";
   now.current = {
-    eyes, ears, nose, lips, state, persona,
+    eyes, ears, nose, lips, state, persona, schedule,
     earTilt: expression?.ear_tilt_deg ?? (persona === "skeptic" ? 8 : persona === "deadpool" ? 12 : 0),
     lipRange: expression?.lip_range ?? (persona === "deadpool" ? 1.3 : persona === "lateral" ? 1.2 : 1),
     blinkRate: expression?.blink_rate ?? 12,
@@ -123,15 +123,43 @@ function render(svg, p, s, blinkPhase, roll, t) {
     el("path", { class: "nose", d: "M-13,10 C-7,2 7,2 13,10 M-6,14 C-3,17 3,17 6,14" })));
 
   const speak = (p.lips === "speak" || p.state === "speaking") ? (2.2 + 3.2 * Math.abs(Math.sin(t * 9.7))) * p.lipRange : 0;
-  const d = {
-    rest: "M-30,0 C-14,-7 14,-7 30,0 C14,7 -14,7 -30,0 Z",
-    smile: "M-32,-2 C-16,12 16,12 32,-2 C16,7 -16,7 -32,-2 Z",
-    smirk: "M-28,2 C-12,-4 12,-2 30,-9 C14,4 -12,7 -28,2 Z",
-    purse: `M-12,${-2 - speak} C-5,-7 5,-7 12,${-2 - speak} C5,${7 + speak} -5,${7 + speak} -12,${-2 - speak} Z`,
-  }[p.lips] ?? "M-30,0 C-14,-7 14,-7 30,0 C14,7 -14,7 -30,0 Z";
+  const spoken = p.schedule && (performance.now() - p.schedule.t0) / 1000 < p.schedule.seconds;
+  let d;
+  if (spoken) {
+    d = mouthShape(p.schedule);                      // the sound leads; the mouth follows its clock
+  } else {
+    d = {
+      rest: "M-30,0 C-14,-7 14,-7 30,0 C14,7 -14,7 -30,0 Z",
+      smile: "M-32,-2 C-16,12 16,12 32,-2 C16,7 -16,7 -32,-2 Z",
+      smirk: "M-28,2 C-12,-4 12,-2 30,-9 C14,4 -12,7 -28,2 Z",
+      purse: `M-12,${-2 - speak} C-5,-7 5,-7 12,${-2 - speak} C5,${7 + speak} -5,${7 + speak} -12,${-2 - speak} Z`,
+    }[p.lips] ?? "M-30,0 C-14,-7 14,-7 30,0 C14,7 -14,7 -30,0 Z";
+  }
   const skew = p.lips === "smirk" || p.persona === "deadpool" ? 1.3 : 1;
   svg.querySelector(".lips").replaceChildren(el("g", { transform: `translate(210,202) scale(${skew},1)` },
     el("path", { class: "lips", d })));
+}
+
+// The 8 shapes of section 11.4. Timings name the shape; without them the mouth opens by loudness.
+const MOUTHS = {
+  closed: "M-30,0 C-14,-3 14,-3 30,0 C14,3 -14,3 -30,0 Z",
+  teeth: "M-28,-4 C-12,-7 12,-7 28,-4 C12,4 -12,4 -28,-4 Z",
+  tongue: "M-26,-3 C-10,-8 10,-8 26,-3 C14,11 -8,13 -26,2 Z",
+  wide: "M-36,-3 C-18,5 18,5 36,-3 C18,1 -18,1 -36,-3 Z",
+  open: "M-22,-7 C-8,-13 8,-13 22,-7 C8,15 -8,15 -22,-7 Z",
+  round: "M-14,-9 C-4,-13 4,-13 14,-9 C4,13 -4,13 -14,-9 Z",
+  relaxed: "M-30,0 C-14,-7 14,-7 30,0 C14,7 -14,7 -30,0 Z",
+  rest: "M-26,1 C-12,-3 12,-3 26,1 C12,4 -12,4 -26,1 Z",
+};
+
+function mouthShape(schedule) {
+  const at = performance.now() - schedule.t0;
+  if (schedule.hasTimings) {
+    const move = schedule.moves.find((m) => at >= m.at_ms && at < m.at_ms + m.dur_ms);
+    return MOUTHS[move?.shape ?? "rest"];
+  }
+  const level = schedule.loudness[Math.min(Math.floor(at / 50), schedule.loudness.length - 1)] ?? 0;
+  return MOUTHS[level < 0.05 ? "rest" : level > 0.5 ? "open" : "relaxed"];
 }
 
 function lidPath(r, h) {

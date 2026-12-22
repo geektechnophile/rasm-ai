@@ -29,9 +29,13 @@ def chunks(text, size=900, overlap=150):
 class Embedder:
     def __init__(self, folder, max_tokens=512, threads=4):
         import onnxruntime as ort
-        from tokenizers import Padding, Tokenizer, Truncation
-        self.tokenizer = Tokenizer.from_file(str(Path(folder) / "tokenizer.json")).compile()
-        self.limits = {"truncation": Truncation(max_length=max_tokens), "padding": Padding()}
+        from tokenizers import Tokenizer
+        # The enable_* form works on tokenizers 0.x and 1.x alike; faster-whisper needs the 0.x line.
+        self.tokenizer = Tokenizer.from_file(str(Path(folder) / "tokenizer.json"))
+        if hasattr(self.tokenizer, "compile"):
+            self.tokenizer = self.tokenizer.compile()
+        self.tokenizer.enable_truncation(max_tokens)
+        self.tokenizer.enable_padding()
         options = ort.SessionOptions()
         options.intra_op_num_threads = threads
         self.session = ort.InferenceSession(str(Path(folder) / "model.onnx"), options, providers=["CPUExecutionProvider"])
@@ -41,7 +45,7 @@ class Embedder:
         return [v for i in range(0, len(texts), 16) for v in self._batch(texts[i:i + 16])]
 
     def _batch(self, texts):
-        batch = self.tokenizer.encode_batch(texts, **self.limits)
+        batch = self.tokenizer.encode_batch(texts)
         feed = {"input_ids": [e.ids for e in batch], "attention_mask": [e.attention_mask for e in batch],
                 "token_type_ids": [e.type_ids for e in batch]}
         out = self.session.run(None, {k: np.array(v, dtype=np.int64) for k, v in feed.items()})[0][:, 0]

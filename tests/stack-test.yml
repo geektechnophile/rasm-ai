@@ -19,3 +19,6 @@ services:
     image: standin/fakes:1
     entrypoint: ["caddy"]
     command: ["run", "--config", "/etc/caddy/Caddyfile"]
+  voice:
+    environment:
+      VOICE_FAKE: "1"                    # demo stand-ins for the two models, which cannot be fetched here

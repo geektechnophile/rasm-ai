@@ -96,6 +96,12 @@ CREATE TABLE progress_events (
   confirmed INTEGER NOT NULL DEFAULT 0 CHECK (confirmed IN (0,1)), resolved_at TEXT, created_at TEXT NOT NULL
 );
 CREATE INDEX progress_by_goal ON progress_events(goal_id, created_at);
+CREATE TABLE energy_samples (                    -- your own normal, for the energy score (11.2)
+  id TEXT PRIMARY KEY, at TEXT NOT NULL,
+  wpm REAL NOT NULL, pause_share REAL NOT NULL, pitch_sd REAL NOT NULL
+);
+CREATE INDEX energy_by_time ON energy_samples(at);
+
 CREATE TABLE domain_conflicts (
   id TEXT PRIMARY KEY, rule TEXT NOT NULL, personal_goal_id TEXT REFERENCES goals(id),
   professional_goal_id TEXT REFERENCES goals(id), evidence TEXT NOT NULL CHECK (json_valid(evidence)),

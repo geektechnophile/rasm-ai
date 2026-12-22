@@ -1,8 +1,6 @@
-from common.service import not_built_app, run
+from common.service import run
 
-
-def create_app():
-    return not_built_app("voice", sprint=3)
+from voice.api import create_app
 
 
 if __name__ == "__main__":

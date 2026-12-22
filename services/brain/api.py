@@ -1,5 +1,5 @@
 """The brain service: chat with the user, and the one LLM queue for every other service."""
-import asyncio, contextlib, json, logging, os, time
+import asyncio, contextlib, json, logging, os, re, time
 from dataclasses import asdict
 from typing import Annotated, Literal
 
@@ -23,6 +23,16 @@ log = logging.getLogger("jarvis")
 REPLIES = {r.__name__: r for r in (c.Critique, c.ToolChoice, c.Reflection, c.ProgressItems, c.SeedCard, c.LinkVerdict,
                                    c.QuestionPack, c.ContradictionVerdict)}
 Personas = Literal["jarvis", "architect", "skeptic", "lateral", "deadpool", "boardroom"]
+# Only a message that sounds like progress is worth one extra model call (section 10.4).
+PROGRESS_WORDS = re.compile(r"\b(won|finished|shipped|done|completed|launched|released|started|"
+                            r"working on|built|made progress|blocked|stuck|habit|every day|every week)\b", re.I)
+PROGRESS_PROMPT = (
+    "You find progress in one message from the user. Reply with JSON: an items list of at most 6 entries. "
+    "Each item has kind (win, blocker, open_loop or habit), domain (personal or professional), text "
+    "(one short line, under 200 characters), goal_hint (what goal this may serve, or null), quote "
+    "(exactly the words from the message that prove it, copied character for character) and confidence "
+    "(0 to 1). Only copy quotes that appear in the message exactly. If the message shows no progress, "
+    "reply with an empty items list.")
 
 
 class ChatIn(c.M):
@@ -74,7 +84,7 @@ def create_app(ollama_url=None, memory_url=None):
     memory = httpx.AsyncClient(base_url=memory_url or os.environ.get("MEMORY_URL", "http://memory:8000"), timeout=30,
                                trust_env=False)
     queue = LLMQueue(ollama, cfg["models"], cfg["agent"]["breaker"])
-    running, broker = set(), Broker()
+    running, broker, energy_hold = set(), Broker(), {}
     host_report = {"last": None}
 
     async def ask_memory(path, body):
@@ -134,17 +144,43 @@ def create_app(ollama_url=None, memory_url=None):
     async def chat(body: ChatIn, authorization: Annotated[str, Header()] = ""):
         """Streams one JSON object per line: start, then mood and text pieces, then end (or error)."""
         started = time.perf_counter()
-        pre = route(body.device, body.energy_state and body.energy_state.mood_hint, cfg,
-                    persona=body.persona, text=body.text)
+        key = body.session_id or "new"
+        mood = body.energy_state.mood_hint if body.energy_state else None
+        held = energy_hold.setdefault(key, {"mood": None, "streak": 0, "effective": None})
+        if mood == held["mood"]:
+            held["streak"] += 1
+        else:
+            held.update(mood=mood, streak=1)
+        if held["streak"] >= cfg["energy"]["hold_utterances"]:      # twice in a row before the style changes
+            held["effective"] = mood
+        pre = route(body.device, held["effective"], cfg, persona=body.persona, text=body.text)
         context = await ask_memory("turn", {
             "token": authorization.removeprefix("Bearer "), "budget": budgets(body.text, pre, cfg),
             **body.model_dump(exclude_none=True, exclude={"persona"})})
+        if key == "new" and context.get("session_id"):     # this turn named the session; the hold follows it
+            energy_hold[context["session_id"]] = energy_hold.pop(key)
         # Section 9.2, rule 4 beats rule 5: an idea that goes in circles gets Deadpool, not a debate.
-        plan = route(body.device, body.energy_state and body.energy_state.mood_hint, cfg,
+        plan = route(body.device, held["effective"], cfg,
                      persona=body.persona, text=body.text, circular=bool(context.get("circular")))
         searched = time.perf_counter()
         show("thinking", plan.persona)             # within 0.3 s of the request: the face thinks
         lines, said, first_word = asyncio.Queue(), [], []
+
+        async def note_progress(text):
+            """Section 10.4: the LLM proposes, the memory code decides. Never breaks the answer."""
+            try:
+                call = Call([{"role": "system", "content": PROGRESS_PROMPT}, {"role": "user", "content": text}],
+                            2, temperature=0.2, max_tokens=200, seconds=60,
+                            format=c.flat_schema(c.ProgressItems))
+                made = await queue.run(call)
+                items = c.ProgressItems.model_validate_json(made.text).items
+                if items:
+                    await ask_memory("progress", {
+                        "text": text, "message_id": context["message_id"],
+                        "items": [i.model_dump() for i in items],
+                        "seed_ids": [i["id"] for i in context["memory"]]})
+            except Exception as e:
+                log.warning("progress: nothing noted (%s)", type(e).__name__)
 
         async def save():
             if text := "".join(said).strip():
@@ -187,6 +223,8 @@ def create_app(ollama_url=None, memory_url=None):
                 if not text:
                     raise Fault("E_MODEL", "The model gave an empty answer. Please try again.")
                 await save()
+                if PROGRESS_WORDS.search(body.text):
+                    await note_progress(body.text)
                 expression, style = face(plan.persona, mood[0], "idle")
                 response = c.PersonaResponse(
                     persona=plan.persona, device_tier=plan.device, text=text, expression_state=expression,

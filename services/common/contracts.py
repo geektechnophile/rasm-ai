@@ -109,6 +109,34 @@ class ContradictionVerdict(M):
     confidence: Score
 
 
+# ----- voice (section 11) -----
+LipShape = Literal["closed", "teeth", "tongue", "wide", "open", "round", "relaxed", "rest"]
+
+
+class LipMove(M):
+    """One mouth shape, timed against the audio clock (section 11.4)."""
+    shape: LipShape
+    at_ms: int = Field(ge=0)
+    dur_ms: int = Field(gt=0)
+
+
+class TtsChunk(M):
+    """One spoken piece: the sound, and the lips that go with it."""
+    audio: str                                             # base64 of 16 kHz mono s16le PCM
+    sample_rate: int = 16_000
+    audio_ms: int = Field(ge=0)
+    lips: list[LipMove] = []
+    loudness: list[float] = []                             # 0-1, for mouths without timings
+    has_timings: bool = False
+
+
+class Transcript(M):
+    """One finished utterance, and the energy the user spoke it with (section 11.2)."""
+    text: str
+    energy: EnergyState
+    duration_ms: int = Field(ge=0)
+
+
 class HostReport(M):
     """What the desktop app reports every 10 seconds (design document, section 11.6)."""
     at: str

@@ -42,10 +42,20 @@ export default function Dashboard({ jarvis }) {
               <button key={id} className={persona === id ? "on" : ""} onClick={() => setPersona(id)}>{label}</button>
             ))}
           </div>
-          <label className="pause">
-            <input type="checkbox" checked={jarvis.paused} onChange={(e) => jarvis.setPaused(e.target.checked)} />
-            paused
-          </label>
+          <div className="voice-controls">
+            <button className={jarvis.speakerOn ? "on" : ""} title="speaker"
+                    onClick={() => jarvis.setSpeakerOn(!jarvis.speakerOn)}>speaker</button>
+            <button className={`mic ${jarvis.micOn ? "on" : ""}`} title="hold to talk"
+                    onMouseDown={() => jarvis.pushToTalk(true)}
+                    onMouseUp={() => jarvis.pushToTalk(false)}
+                    onMouseLeave={() => jarvis.micOn && jarvis.pushToTalk(false)}>
+              {jarvis.micOn ? "listening…" : "hold to talk"}
+            </button>
+            <label className="pause">
+              <input type="checkbox" checked={jarvis.paused} onChange={(e) => jarvis.setPaused(e.target.checked)} />
+              paused
+            </label>
+          </div>
         </header>
         <div className="messages">
           {jarvis.messages.map((m, i) => (
@@ -61,6 +71,10 @@ export default function Dashboard({ jarvis }) {
                  onChange={(e) => setDraft(e.target.value)}
                  onKeyDown={(e) => e.key === "Enter" && send()} />
           <button onClick={send} disabled={jarvis.busy || jarvis.paused}>Send</button>
+          <button className={`mic ${jarvis.micOn ? "on" : ""}`} title="hold to talk"
+                  onMouseDown={() => jarvis.pushToTalk(true)}
+                  onMouseUp={() => jarvis.pushToTalk(false)}
+                  onMouseLeave={() => jarvis.micOn && jarvis.pushToTalk(false)}>mic</button>
         </footer>
       </section>
 

@@ -11,7 +11,7 @@ from common.errors import Fault
 from common.merge import HybridClock
 from common.util import now, uuid7
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 # Recovery code: 32 key bytes + 3 check bytes in Crockford's alphabet, which has no I, L, O or U to misread.
 TO_PAPER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ234567", "0123456789ABCDEFGHJKMNPQRSTVWXYZ")
 FROM_PAPER = str.maketrans("0123456789ABCDEFGHJKMNPQRSTVWXYZ" + "OIL", "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567" + "ABB")
