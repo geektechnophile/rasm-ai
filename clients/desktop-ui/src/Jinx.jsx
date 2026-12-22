@@ -15,8 +15,8 @@ const RENDER = {
 const IDLE_STANCE = "/jinx/jinx_3d_315_fr34.png";
 
 // The brain's face states (eyes/lips/ears) and persona -> the six Jinx expressions.
-export function jinxExpression(expression = {}, persona = "jarvis", mood = "") {
-  const { eyes = "", lips = "", nose = "" } = expression;
+export function jinxExpression(expression, persona = "jarvis", mood = "") {
+  const { eyes = "", lips = "", nose = "" } = expression ?? {};   // the state starts null
   const text = `${mood} ${eyes} ${lips} ${nose}`;
   if (/rage|scream|furious/.test(text)) return "scream_rage";
   if (/angry|frown|grit/.test(text)) return "angry_soot";
