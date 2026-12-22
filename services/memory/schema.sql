@@ -85,7 +85,8 @@ CREATE TABLE goals (
   domain TEXT NOT NULL CHECK (domain IN ('personal','professional')),
   area TEXT, cadence_days INTEGER NOT NULL DEFAULT 7, target_date TEXT,
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','stalled','done','dropped')),
-  created_at TEXT NOT NULL, deleted_at TEXT
+  created_at TEXT NOT NULL, deleted_at TEXT,
+  sync_version INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE progress_events (
   id TEXT PRIMARY KEY, goal_id TEXT REFERENCES goals(id), seed_id TEXT REFERENCES thought_seeds(id),

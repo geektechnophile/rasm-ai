@@ -7,3 +7,7 @@ __pycache__/
 .pytest_cache/
 .venv/
 /google_drive/
+
+# The React desktop UI installs and builds these.
+clients/desktop-ui/node_modules/
+clients/desktop-ui/dist/

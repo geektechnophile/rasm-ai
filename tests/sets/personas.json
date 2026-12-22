@@ -1,0 +1,242 @@
+[
+ {
+  "id": "deadpool-1",
+  "persona": "deadpool",
+  "device": "laptop",
+  "prompt": "Which version should I build first?"
+ },
+ {
+  "id": "deadpool-2",
+  "persona": "deadpool",
+  "device": "phone",
+  "prompt": "What should I do today?"
+ },
+ {
+  "id": "deadpool-3",
+  "persona": "deadpool",
+  "device": "laptop",
+  "prompt": "The build broke again."
+ },
+ {
+  "id": "deadpool-4",
+  "persona": "deadpool",
+  "device": "phone",
+  "prompt": "Should I add accounts to the invoice app?"
+ },
+ {
+  "id": "deadpool-5",
+  "persona": "deadpool",
+  "device": "laptop",
+  "prompt": "Say something only you would say."
+ },
+ {
+  "id": "deadpool-6",
+  "persona": "deadpool",
+  "device": "phone",
+  "prompt": "I am too tired to decide anything."
+ },
+ {
+  "id": "deadpool-7",
+  "persona": "deadpool",
+  "device": "watch",
+  "prompt": "What now?"
+ },
+ {
+  "id": "deadpool-8",
+  "persona": "deadpool",
+  "device": "laptop",
+  "prompt": "Give me the honest truth about the plan."
+ },
+ {
+  "id": "architect-1",
+  "persona": "architect",
+  "device": "laptop",
+  "prompt": "How should the invoice app store its data?"
+ },
+ {
+  "id": "architect-2",
+  "persona": "architect",
+  "device": "laptop",
+  "prompt": "What would you build first?"
+ },
+ {
+  "id": "architect-3",
+  "persona": "architect",
+  "device": "laptop",
+  "prompt": "Design the sync between my laptop and phone."
+ },
+ {
+  "id": "architect-4",
+  "persona": "architect",
+  "device": "laptop",
+  "prompt": "Is this architecture sound?"
+ },
+ {
+  "id": "architect-5",
+  "persona": "architect",
+  "device": "phone",
+  "prompt": "How do I make the battery last all day?"
+ },
+ {
+  "id": "architect-6",
+  "persona": "architect",
+  "device": "laptop",
+  "prompt": "What breaks first when the shop grows?"
+ },
+ {
+  "id": "architect-7",
+  "persona": "architect",
+  "device": "laptop",
+  "prompt": "Where does this design cut corners?"
+ },
+ {
+  "id": "architect-8",
+  "persona": "architect",
+  "device": "laptop",
+  "prompt": "Plan the first week of work."
+ },
+ {
+  "id": "skeptic-1",
+  "persona": "skeptic",
+  "device": "laptop",
+  "prompt": "What could go wrong with this plan?"
+ },
+ {
+  "id": "skeptic-2",
+  "persona": "skeptic",
+  "device": "laptop",
+  "prompt": "Review my idea: a marketplace for invoices."
+ },
+ {
+  "id": "skeptic-3",
+  "persona": "skeptic",
+  "device": "phone",
+  "prompt": "Is this number right?"
+ },
+ {
+  "id": "skeptic-4",
+  "persona": "skeptic",
+  "device": "laptop",
+  "prompt": "What are we assuming here?"
+ },
+ {
+  "id": "skeptic-5",
+  "persona": "skeptic",
+  "device": "laptop",
+  "prompt": "Should I trust this result?"
+ },
+ {
+  "id": "skeptic-6",
+  "persona": "skeptic",
+  "device": "phone",
+  "prompt": "What is the failure mode?"
+ },
+ {
+  "id": "skeptic-7",
+  "persona": "skeptic",
+  "device": "laptop",
+  "prompt": "What did we forget to test?"
+ },
+ {
+  "id": "skeptic-8",
+  "persona": "skeptic",
+  "device": "laptop",
+  "prompt": "Where is the weak point?"
+ },
+ {
+  "id": "lateral-1",
+  "persona": "lateral",
+  "device": "laptop",
+  "prompt": "Give me a strange idea for the invoice app."
+ },
+ {
+  "id": "lateral-2",
+  "persona": "lateral",
+  "device": "laptop",
+  "prompt": "What am I not seeing?"
+ },
+ {
+  "id": "lateral-3",
+  "persona": "lateral",
+  "device": "phone",
+  "prompt": "How else could this work?"
+ },
+ {
+  "id": "lateral-4",
+  "persona": "lateral",
+  "device": "phone",
+  "prompt": "Think sideways about my morning routine."
+ },
+ {
+  "id": "lateral-5",
+  "persona": "lateral",
+  "device": "laptop",
+  "prompt": "Surprise me."
+ },
+ {
+  "id": "lateral-6",
+  "persona": "lateral",
+  "device": "laptop",
+  "prompt": "What would nobody suggest?"
+ },
+ {
+  "id": "lateral-7",
+  "persona": "lateral",
+  "device": "phone",
+  "prompt": "Turn this problem around."
+ },
+ {
+  "id": "lateral-8",
+  "persona": "lateral",
+  "device": "laptop",
+  "prompt": "What if the opposite were true?"
+ },
+ {
+  "id": "boardroom-1",
+  "persona": "boardroom",
+  "device": "laptop",
+  "prompt": "Should I build accounts and sharing into the invoice app?"
+ },
+ {
+  "id": "boardroom-2",
+  "persona": "boardroom",
+  "device": "laptop",
+  "prompt": "SQLite or Postgres for the shop?"
+ },
+ {
+  "id": "boardroom-3",
+  "persona": "boardroom",
+  "device": "laptop",
+  "prompt": "What is the trade-off between speed and cost here?"
+ },
+ {
+  "id": "boardroom-4",
+  "persona": "boardroom",
+  "device": "laptop",
+  "prompt": "Help me plan for the launch."
+ },
+ {
+  "id": "boardroom-5",
+  "persona": "boardroom",
+  "device": "laptop",
+  "prompt": "Design the handover to the second shop."
+ },
+ {
+  "id": "boardroom-6",
+  "persona": "boardroom",
+  "device": "laptop",
+  "prompt": "Should I decide now or wait?"
+ },
+ {
+  "id": "boardroom-7",
+  "persona": "boardroom",
+  "device": "laptop",
+  "prompt": "Which of these two options wins?"
+ },
+ {
+  "id": "boardroom-8",
+  "persona": "boardroom",
+  "device": "laptop",
+  "prompt": "How should this scale?"
+ }
+]

@@ -1,0 +1,140 @@
+/* The dashboard shell (design document, section 11.5): chat, proposals, goals and scoreboard,
+   principles, the Morning Whisper, the run log with undo, devices, and the pause switch. */
+import { useEffect, useState } from "react";
+
+const PERSONAS = [
+  ["jarvis", "JARVIS"], ["architect", "Architect"], ["skeptic", "Skeptic"],
+  ["lateral", "Lateral"], ["deadpool", "Deadpool"], ["boardroom", "Boardroom"],
+];
+
+export default function Dashboard({ jarvis }) {
+  const [persona, setPersona] = useState("jarvis");
+  const [draft, setDraft] = useState("");
+  const [goals, setGoals] = useState([]);
+  const [principles, setPrinciples] = useState([]);
+  const [tab, setTab] = useState("goals");
+  const token = () => localStorage.getItem("jarvis.token") ?? "";
+
+  useEffect(() => {
+    const load = async (path, set) => {
+      try {
+        const r = await fetch(`/v1/memory/${path}`, { headers: { Authorization: `Bearer ${token()}` } });
+        if (r.ok) set(await r.json());
+      } catch { /* the stack may not be up yet; the panels just stay empty */ }
+    };
+    load("goals", setGoals);
+    load("principles", setPrinciples);
+  }, []);
+
+  const send = () => {
+    const text = draft.trim();
+    if (!text || jarvis.busy || jarvis.paused) return;
+    setDraft("");
+    jarvis.send(text, { persona });
+  };
+
+  return (
+    <div className="dashboard">
+      <section className="chat">
+        <header>
+          <div className="personas">
+            {PERSONAS.map(([id, label]) => (
+              <button key={id} className={persona === id ? "on" : ""} onClick={() => setPersona(id)}>{label}</button>
+            ))}
+          </div>
+          <label className="pause">
+            <input type="checkbox" checked={jarvis.paused} onChange={(e) => jarvis.setPaused(e.target.checked)} />
+            paused
+          </label>
+        </header>
+        <div className="messages">
+          {jarvis.messages.map((m, i) => (
+            <div key={i} className={`message ${m.role}`}>
+              {m.mood && <span className="mood">{m.mood}</span>}
+              <p>{m.text}</p>
+            </div>
+          ))}
+          {jarvis.busy && <div className="message assistant"><p>…</p></div>}
+        </div>
+        <footer>
+          <input value={draft} placeholder={jarvis.paused ? "paused" : "Say something…"}
+                 onChange={(e) => setDraft(e.target.value)}
+                 onKeyDown={(e) => e.key === "Enter" && send()} />
+          <button onClick={send} disabled={jarvis.busy || jarvis.paused}>Send</button>
+        </footer>
+      </section>
+
+      <aside className="panels">
+        <nav>
+          {["goals", "principles", "proposals", "whisper", "runlog", "devices"].map((id) => (
+            <button key={id} className={tab === id ? "on" : ""} onClick={() => setTab(id)}>{id}</button>
+          ))}
+        </nav>
+
+        {tab === "goals" && (
+          <div className="panel">
+            <h2>Goals & scoreboard</h2>
+            {goals.map((g) => (
+              <div key={g.id} className="row">
+                <span>{g.title}</span>
+                <em>{g.status}</em>
+                <button onClick={async () => {
+                  await fetch(`/v1/memory/goals/${g.id}`, { method: "PATCH", headers: {
+                    "Content-Type": "application/json", Authorization: `Bearer ${token()}` },
+                    body: JSON.stringify({ status: "done" }) });
+                  setGoals((all) => all.map((x) => (x.id === g.id ? { ...x, status: "done" } : x)));
+                }}>win</button>
+              </div>
+            ))}
+            {goals.length === 0 && <p className="empty">The interview records goals here.</p>}
+          </div>
+        )}
+
+        {tab === "principles" && (
+          <div className="panel">
+            <h2>My principles</h2>
+            {principles.map((p) => <div key={p.id ?? p.statement} className="row"><span>{p.statement}</span></div>)}
+            {principles.length === 0 && <p className="empty">The interview records five principles here.</p>}
+          </div>
+        )}
+
+        {tab === "proposals" && (
+          <div className="panel">
+            <h2>Proposals</h2>
+            <p className="empty">The inbox opens when the agent starts proposing (Sprint 3).
+              Accept, revise and reject buttons live here.</p>
+          </div>
+        )}
+
+        {tab === "whisper" && (
+          <div className="panel">
+            <h2>Morning Whisper</h2>
+            <p className="empty">One whisper in the morning; more only on request (section 11.5).
+              The voice service speaks it in Sprint 4.</p>
+          </div>
+        )}
+
+        {tab === "runlog" && (
+          <div className="panel">
+            <h2>Run log</h2>
+            {jarvis.feed.slice(-40).reverse().map((e, i) => (
+              <div key={i} className="row"><em>{e.type}</em><span>{e.at ? new Date(e.at).toLocaleTimeString() : ""}</span></div>
+            ))}
+            <button className="undo" title="undo" onClick={() => jarvis.send("undo the last action", { persona })}>undo</button>
+          </div>
+        )}
+
+        {tab === "devices" && (
+          <div className="panel">
+            <h2>This device</h2>
+            <div className="row"><span>idle</span><em>{jarvis.report.idle_seconds}s</em></div>
+            <div className="row"><span>power</span><em>{jarvis.report.on_ac ? "mains" : "battery"}</em></div>
+            <div className="row"><span>GPU</span><em>{jarvis.report.gpu_temp_c ?? "—"}° / {jarvis.report.gpu_used_mb ?? "—"} MB</em></div>
+            <input placeholder="device token (from the CLI)" defaultValue={localStorage.getItem("jarvis.token") ?? ""}
+                   onChange={(e) => localStorage.setItem("jarvis.token", e.target.value)} />
+          </div>
+        )}
+      </aside>
+    </div>
+  );
+}

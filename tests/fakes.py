@@ -83,9 +83,51 @@ class FakeQdrant:
         return JSONResponse({"result": result, "status": "ok", "time": 0.0})
 
 
+SMART_REPLIES = {
+    "deadpool": "mood: smirk\nShip the tiny version, word. Do the boring two screens first, then the fun part. "
+                "Yes, I know there are fourteen parts. This merc speaks from experience: the small one actually ships.",
+    "architect": "mood: thoughtful\nMake it concrete: one SQLite table for the invoices, one screen that adds one. "
+                 "Ship that first. Bring the second shop only after the first one runs a week.",
+    "skeptic": "mood: thoughtful\nBefore anything: what would make this fail? Probably the edge cases nobody wrote down. "
+               "Fix that list first, then build the simple version and keep it only if it survives.",
+    "lateral": "mood: surprised\nWhat if the invoice app is not an app, but a weekly email that writes itself? "
+               "Try the smallest strange version first: it may beat the big one.",
+    "jarvis": "mood: smile\nStart with the smallest version that does the job, and put a date on it. "
+              "I wrote the idea down; bring me the trade-off when you want the Boardroom.",
+}
+
+
+def smart_reply(messages):
+    """A persona-aware answer for the demo stack: the mood line first, then the persona voice.
+
+    The persona comes from the system prompt only — what the user or an old answer says never
+    changes the voice of this call."""
+    everything = " ".join(m.get("content", "") for m in messages)
+    system = " ".join(m.get("content", "") for m in messages if m.get("role") == "system")
+    if "Say this in one sentence" in everything:
+        return "Ship the tiny version first."
+    # "Answer as..." marks a named persona answer; "Role:..." alone marks a silent critique call.
+    if "Answer as Deadpool" in system:
+        return SMART_REPLIES["deadpool"]
+    if "Answer as the Skeptic" in system:
+        return SMART_REPLIES["skeptic"]
+    if "Answer as the Lateral Thinker" in system:
+        return SMART_REPLIES["lateral"]
+    if "Answer as the Architect" in system:
+        return SMART_REPLIES["architect"]
+    if "Role: The Architect" in system:
+        return '{"point": "It will not survive the second shop.", "why": "Two shops means two price lists.", "severity": 4}'
+    if "Role: The Skeptic" in system:
+        return '{"point": "Nobody wrote down what happens on failure.", "why": "No error path was planned.", "severity": 3}'
+    if "Role: The Lateral Thinker" in system:
+        return '{"point": "Try the strange small version first.", "why": "A weekly email may beat the app.", "severity": 2}'
+    return SMART_REPLIES["jarvis"]
+
+
 class FakeOllama:
     """`replies` are used one after the other, then "Hello there." A reply can be a text or an error to raise."""
-    def __init__(self):
+    def __init__(self, smart=False):
+        self.smart = smart
         self.replies, self.loaded, self.prompts, self.log = [], {}, [], []
         self.pace, self.active, self.most_active, self.finished = 0.0, 0, 0, 0
         self.does_not_fit, self.no_memory, self.down = set(), set(), False
@@ -116,7 +158,7 @@ class FakeOllama:
             return JSONResponse({"done": True, "done_reason": "load"})
         self.log.append(f"chat {name}")
         self.prompts.append(body)
-        reply = self.replies.pop(0) if self.replies else "Hello there."
+        reply = self.replies.pop(0) if self.replies else (smart_reply(body["messages"]) if self.smart else "Hello there.")
         if isinstance(reply, dict):
             return JSONResponse(reply, 400)
         return StreamingResponse(self.stream(reply), media_type="application/x-ndjson")

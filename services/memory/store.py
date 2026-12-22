@@ -7,13 +7,15 @@ from common.util import now, uuid7
 
 # Which fields an edit may touch. These names go into SQL, so anything else is refused.
 EDITABLE = {"thought_seeds": {"source_device", "domain", "captured_at", "transcript", "status", "status_changed_at",
-                              "last_touched_at", "energy_state", "deleted_at"}}
+                              "last_touched_at", "energy_state", "deleted_at"},
+            "goals": {"title", "domain", "area", "cadence_days", "target_date", "status"}}
 LIVE_TEXT = {      # record type: the text that search may find
     "thought_seeds": "SELECT id, transcript AS text FROM thought_seeds WHERE deleted_at IS NULL AND transcript <> ''",
     "principles": """SELECT p.id, v.statement || COALESCE(' Because: ' || v.rationale, '') AS text
                      FROM principles p JOIN principle_versions v ON v.principle_id = p.id AND v.version = p.current_version
                      WHERE p.retired_at IS NULL""",
     "messages": "SELECT id, text FROM messages",
+    "goals": "SELECT id, title AS text FROM goals WHERE deleted_at IS NULL",
 }
 
 
@@ -112,6 +114,39 @@ def retire_principle(db, clock, device, record_id):
         raise Fault("E_NOT_FOUND", "There is no such principle.")
     log_op(db, clock, device["id"], "principles", record_id, {"retired_at": at})
     _index_words(db, "principles", record_id)
+
+
+# ---------- goals: what the interview and the dashboard record ----------
+def add_goal(db, clock, device, title, domain, area=None, cadence_days=7, target_date=None):
+    at, record_id = now(), uuid7()
+    db.execute("""INSERT INTO goals (id, title, domain, area, cadence_days, target_date, created_at)
+                  VALUES (?,?,?,?,?,?,?)""",
+               (record_id, title, domain, area, cadence_days, target_date, at))
+    log_op(db, clock, device["id"], "goals", record_id,
+           {"title": title, "domain": domain, "area": area, "cadence_days": cadence_days, "target_date": target_date})
+    return record_id
+
+
+def edit_goal(db, clock, device, record_id, changes):
+    if not db.execute("SELECT 1 FROM goals WHERE id = ? AND deleted_at IS NULL", (record_id,)).fetchone():
+        raise Fault("E_NOT_FOUND", "There is no such goal.")
+    save_edit(db, log_op(db, clock, device["id"], "goals", record_id, changes))
+
+
+def list_goals(db):
+    return [dict(r) for r in db.execute(
+        "SELECT id, title, domain, area, cadence_days, target_date, status, created_at FROM goals "
+        "WHERE deleted_at IS NULL ORDER BY created_at")]
+
+
+def circular_ideas(db, days=3):
+    """Ideas talked about on `days` different days that are still not started (section 8.2)."""
+    touched = {r["entity_id"] for r in db.execute(
+        """SELECT entity_id FROM ops WHERE entity = 'thought_seeds'
+           GROUP BY entity_id HAVING COUNT(DISTINCT substr(received_at, 1, 10)) >= ?""", (days,))}
+    live = {r["id"] for r in db.execute(
+        "SELECT id FROM thought_seeds WHERE deleted_at IS NULL AND status IN ('seed','active','stalled')")}
+    return touched & live
 
 
 # ---------- conversation: written once and never edited, so it needs no edit log ----------

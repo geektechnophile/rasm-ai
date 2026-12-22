@@ -117,3 +117,34 @@ def test_new_idea_fields_are_checked_not_echoed(stack):
         assert r.status_code == 422 and r.json()["error"]["code"] == "E_VALIDATION"
         assert "extra" not in r.text or "extra" in r.json()["error"]["message"]   # names, never content
     assert stack.mem("PATCH", "ideas/no-such-id", {"transcript": "x"}).json()["error"]["code"] == "E_NOT_FOUND"
+
+
+def test_goals_record_what_the_interview_asks(stack):
+    g = stack.mem("POST", "goals", {"title": "Ship the invoice app", "domain": "professional",
+                                    "area": "work", "cadence_days": 7, "target_date": "2027-01-31"})
+    assert g.status_code == 201
+    stack.mem("POST", "goals", {"title": "Run three times a week", "domain": "personal", "cadence_days": 7})
+    goals = stack.mem("GET", "goals").json()
+    assert [x["title"] for x in goals] == ["Ship the invoice app", "Run three times a week"]
+    assert stack.mem("PATCH", f"goals/{g.json()['id']}", {"status": "done"}).status_code == 200
+    assert stack.mem("GET", "goals").json()[0]["status"] == "done"
+    assert stack.mem("POST", "goals", {"title": "", "domain": "personal"}).status_code == 422
+    assert stack.mem("PATCH", "goals/nope", {"status": "done"}).json()["error"]["code"] == "E_NOT_FOUND"
+
+
+def test_an_idea_touched_on_three_days_is_marked_circular(stack):
+    stack.mem("POST", "ideas", {"text": "The invoice app should grow a marketplace"})
+    stack.settle()
+    with stack.memory_app.state.vault.tx() as db:
+        idea = db.execute("SELECT id FROM thought_seeds").fetchone()["id"]
+        device = db.execute("SELECT id FROM devices LIMIT 1").fetchone()["id"]
+        for n, day in enumerate(("2026-12-01", "2026-12-03", "2026-12-05")):
+            db.execute("INSERT INTO ops (op_id, device_id, hlc, entity, entity_id, fields, received_at) "
+                       "VALUES (?,?,?,?,?,?,?)",
+                       (f"op-{n}", device, f"000000000000{n}-0000-{device}", "thought_seeds", idea, "{}",
+                        f"{day}T09:00:00.000Z"))
+    turn = stack.http.post(f"{stack.memory.url}/internal/v1/turn",
+                           json={"token": stack.http.headers["Authorization"].removeprefix("Bearer "),
+                                 "text": "What about the marketplace for the invoice app?", "device": "laptop",
+                                 "budget": {"principles": 200, "memory": 850, "recent": 750}}).json()
+    assert turn["circular"] == [idea]

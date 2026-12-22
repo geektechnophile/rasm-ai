@@ -109,6 +109,15 @@ class ContradictionVerdict(M):
     confidence: Score
 
 
+class HostReport(M):
+    """What the desktop app reports every 10 seconds (design document, section 11.6)."""
+    at: str
+    idle_seconds: int = Field(ge=0)
+    on_ac: bool
+    gpu_temp_c: int | None = None
+    gpu_used_mb: int | None = None
+
+
 # ----- realtime channel (WebSocket) -----
 class Event(M):
     v: Literal[1] = 1

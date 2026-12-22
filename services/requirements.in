@@ -1,6 +1,7 @@
 # Direct dependencies of the five services. The exact versions are in requirements.txt.
 # Never add uvloop or uvicorn[standard]: they bypass common/netguard.py.
 cryptography
+websockets
 fastapi
 httpx
 numpy

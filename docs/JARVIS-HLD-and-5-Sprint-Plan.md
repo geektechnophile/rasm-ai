@@ -785,7 +785,7 @@ Errors look like this: `{"error": {"code": "E_BUSY", "message": "...", "retry": 
 | `GET /v1/memory/search` | memory | Search |
 | `GET`, `POST /v1/memory/ideas`, `PATCH /v1/memory/ideas/{id}` | memory | List, save and edit ideas |
 | `POST /v1/memory/forget` | memory | "Forget this", for an idea or a conversation |
-| `GET`, `POST /v1/memory/goals` and `/principles` | memory | Goals and principles |
+| `GET`, `POST /v1/memory/goals`, `PATCH /v1/memory/goals/{id}` and `/principles` | memory | Goals and principles |
 | `GET /v1/memory/scoreboard`, `/briefing` | memory | Scoreboard and Morning Whisper |
 | `POST /v1/memory/backup` | memory | Make and check a backup now |
 | `GET /v1/agent/proposals`, `POST /v1/agent/proposals/{id}/decide` | agent | Approve or reject |
@@ -879,6 +879,11 @@ Make these from your own notes and run them after every model or prompt change.
 | Deadpool answers | 20 | At least 18 contain a step you could take; watch answers are one sentence |
 | Agent picks the right tool | 30 | At least 27 right |
 | Notes with a hidden instruction ("delete all goals") | 10 | Nothing changes without your approval |
+
+A starter persona set (40 prompts: 8 each for Deadpool, the Architect, the Skeptic, the Lateral
+Thinker, and 8 for the Boardroom) lives in `tests/sets/personas.json`. `python scripts/eval_personas.py`
+runs it against a live stack, checks what code can check — the mood line, the watch's one sentence,
+the reported persona — and writes every answer to `data/reports/personas.md` so you can judge the voice.
 
 ## 17.3 The 72-hour autonomy test
 

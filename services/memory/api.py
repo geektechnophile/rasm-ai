@@ -46,6 +46,23 @@ class PrincipleIn(M):
     retire: bool = False
 
 
+class GoalIn(M):
+    title: Annotated[str, Field(min_length=1, max_length=200, pattern=r"\S")]
+    domain: Literal["personal", "professional"]
+    area: str | None = Field(default=None, max_length=60)
+    cadence_days: Annotated[int, Field(ge=1, le=365)] = 7
+    target_date: str | None = Field(default=None, max_length=10)
+
+
+class GoalChange(M):
+    title: Annotated[str, Field(min_length=1, max_length=200, pattern=r"\S")] | None = None
+    domain: Literal["personal", "professional"] | None = None
+    area: str | None = Field(default=None, max_length=60)
+    cadence_days: Annotated[int, Field(ge=1, le=365)] | None = None
+    target_date: str | None = Field(default=None, max_length=10)
+    status: Literal["active", "stalled", "done", "dropped"] | None = None
+
+
 class Forget(M):
     kind: Literal["idea", "conversation"]
     id: str
@@ -174,6 +191,28 @@ def create_app(data="/data", models="/models", qdrant_url=None, embed=None):
         index.mark("principles", record_id)
         return {"id": record_id, "version": version}
 
+    # ---------- goals ----------
+    @app.get("/v1/memory/goals")
+    def goals(_: Owner):
+        with vault.tx() as db:
+            return store.list_goals(db)
+
+    @app.post("/v1/memory/goals", status_code=201)
+    def new_goal(body: GoalIn, who: Owner):
+        with vault.tx() as db:
+            record_id = store.add_goal(db, vault.clock, who, body.title, body.domain, body.area,
+                                       body.cadence_days, body.target_date)
+        return {"id": record_id}
+
+    @app.patch("/v1/memory/goals/{record_id}")
+    def change_goal(record_id: str, body: GoalChange, who: Owner):
+        changes = body.model_dump(exclude_none=True)
+        if not changes:
+            raise Fault("E_VALIDATION", "Nothing to change.")
+        with vault.tx() as db:
+            store.edit_goal(db, vault.clock, who, record_id, changes)
+        return {"id": record_id}
+
     # ---------- search, forget, backup ----------
     @app.get("/v1/memory/search")
     def find(_: Owner, q: Annotated[str, Field(min_length=1, max_length=2000)], limit: Annotated[int, Field(ge=1, le=20)] = 8):
@@ -217,8 +256,11 @@ def create_app(data="/data", models="/models", qdrant_url=None, embed=None):
         principles, complete = search.find(body.text, ("principles",), max_tokens=body.budget["principles"])
         memory, complete2 = search.find(body.text, MEMORY, cfg["search"]["keep"], body.budget["memory"],
                                         skip={message_id, *(m["id"] for m in recent)})
+        with vault.tx() as db:
+            circle = store.circular_ideas(db, cfg["triggers"]["circular_days"])
         return {"session_id": session_id, "message_id": message_id, "recent": recent, "principles": principles,
-                "memory": memory, "complete": complete and complete2}
+                "memory": memory, "complete": complete and complete2,
+                "circular": sorted({i["id"] for i in memory} & circle)}
 
     @app.post("/internal/v1/messages")
     def reply(body: Reply):
