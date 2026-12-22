@@ -2,6 +2,77 @@
    principles, the Morning Whisper, the run log with undo, devices, and the pause switch. */
 import { useEffect, useState } from "react";
 
+function Proposals({ token, jarvis }) {
+  const [rows, setRows] = useState([]);
+  const load = () =>
+    fetch("/v1/agent/proposals?state=pending", { headers: { Authorization: `Bearer ${token()}` } })
+      .then((r) => (r.ok ? r.json() : [])).then(setRows);
+  useEffect(load, []);
+  const decide = (id, decision) =>
+    fetch(`/v1/agent/proposals/${id}/decide`, {
+      method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token()}` },
+      body: JSON.stringify({ decision }),
+    }).then((r) => r.json()).then((out) => {
+      load();
+      if (out.executed?.run_id) jarvis.pendingUndo = out.executed.run_id;
+    });
+  return (
+    <div className="proposals">
+      {rows.length === 0 && <p className="empty">Nothing waiting. The agent proposes; you decide (section 8.1).</p>}
+      {rows.map((p) => (
+        <div className="row" key={p.id}>
+          <span><b>{p.action}</b> — {p.reason}</span>
+          <em>{new Date(p.created_at).toLocaleDateString()}</em>
+          <button onClick={() => decide(p.id, "approve")}>accept</button>
+          <button onClick={() => decide(p.id, "reject")}>reject</button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Runs({ token, jarvis }) {
+  const [rows, setRows] = useState([]);
+  const load = () =>
+    fetch("/v1/agent/runs?limit=20", { headers: { Authorization: `Bearer ${token()}` } })
+      .then((r) => (r.ok ? r.json() : [])).then(setRows);
+  useEffect(load, []);
+  const undo = (id) =>
+    fetch(`/v1/agent/runs/${id}/undo`, {
+      method: "POST", headers: { Authorization: `Bearer ${token()}` },
+    }).then(load);
+  return (
+    <div className="runs">
+      {rows.length === 0 && <p className="empty">No runs yet. Every run lists its calls and how to reverse them.</p>}
+      {rows.map((r) => (
+        <div className="row" key={r.id}>
+          <span>{r.goal.slice(0, 44)} <em>{r.stop_reason ?? ""}</em></span>
+          <button onClick={() => undo(r.id)} disabled={!r.tool_calls?.some((c) => c.state === "done" && c.undo)}>undo</button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Whisper({ token, jarvis }) {
+  const [briefing, setBriefing] = useState(null);
+  const load = () =>
+    fetch("/v1/memory/briefing", { headers: { Authorization: `Bearer ${token()}` } })
+      .then((r) => (r.ok ? r.json() : null)).then(setBriefing);
+  useEffect(load, []);
+  return (
+    <div className="whisper">
+      {briefing ? (
+        <>
+          <p>{briefing.text}</p>
+          <p className="empty">{briefing.quality} · {briefing.audio_ms ? (briefing.audio_ms / 1000).toFixed(0) + " s" : "not spoken yet"} · {briefing.day}</p>
+          <button onClick={() => jarvis.speak?.(briefing.text)}>play</button>
+        </>
+      ) : <p className="empty">The Morning Whisper is written by the night run (section 8.6).</p>}
+    </div>
+  );
+}
+
 function Scoreboard({ token }) {
   const [board, setBoard] = useState(null);
   const [needsMe, setNeedsMe] = useState([]);
@@ -146,26 +217,24 @@ export default function Dashboard({ jarvis }) {
         {tab === "proposals" && (
           <div className="panel">
             <h2>Proposals</h2>
-            <p className="empty">The inbox opens when the agent starts proposing (Sprint 3).
-              Accept, revise and reject buttons live here.</p>
+            <Proposals token={token} jarvis={jarvis} />
           </div>
         )}
 
         {tab === "whisper" && (
           <div className="panel">
             <h2>Morning Whisper</h2>
-            <p className="empty">One whisper in the morning; more only on request (section 11.5).
-              The voice service can already speak it (Sprint 3); the morning routine itself follows in Sprint 4.</p>
+            <Whisper token={token} jarvis={jarvis} />
           </div>
         )}
 
         {tab === "runlog" && (
           <div className="panel">
             <h2>Run log</h2>
-            {jarvis.feed.slice(-40).reverse().map((e, i) => (
+            <Runs token={token} jarvis={jarvis} />
+            {jarvis.feed.slice(-24).reverse().map((e, i) => (
               <div key={i} className="row"><em>{e.type}</em><span>{e.at ? new Date(e.at).toLocaleTimeString() : ""}</span></div>
             ))}
-            <button className="undo" title="undo" onClick={() => jarvis.send("undo the last action", { persona })}>undo</button>
           </div>
         )}
 

@@ -24,6 +24,10 @@ REPLIES = {r.__name__: r for r in (c.Critique, c.ToolChoice, c.Reflection, c.Pro
                                    c.QuestionPack, c.ContradictionVerdict)}
 Personas = Literal["jarvis", "architect", "skeptic", "lateral", "deadpool", "boardroom"]
 # Only a message that sounds like progress is worth one extra model call (section 10.4).
+DECIDE_WORDS = re.compile(
+    r"\b(decid|principle|always|never|should|believe|promise|commit|choose|choice|rule|"
+    r"i (think|want|plan) (we|to)|from now on|no more)\w*", re.I)
+
 PROGRESS_WORDS = re.compile(r"\b(won|finished|shipped|done|completed|launched|released|started|"
                             r"working on|built|made progress|blocked|stuck|habit|every day|every week)\b", re.I)
 PROGRESS_PROMPT = (
@@ -85,7 +89,16 @@ def create_app(ollama_url=None, memory_url=None):
                                trust_env=False)
     queue = LLMQueue(ollama, cfg["models"], cfg["agent"]["breaker"])
     running, broker, energy_hold = set(), Broker(), {}
-    host_report = {"last": None}
+    host_report = {"last": None, "last_message_at": None}
+    agent = httpx.AsyncClient(base_url=os.environ.get("AGENT_URL", "http://agent:8000"), timeout=3)
+
+    async def ask_agent(path, body):
+        """The agent answers or nothing happens; it is never in the way of an answer."""
+        try:
+            r = await agent.post(f"/internal/v1/{path}", json=body)
+            return r.json() if r.is_success else {}
+        except httpx.HTTPError:
+            return {}
 
     async def ask_memory(path, body):
         try:
@@ -144,6 +157,7 @@ def create_app(ollama_url=None, memory_url=None):
     async def chat(body: ChatIn, authorization: Annotated[str, Header()] = ""):
         """Streams one JSON object per line: start, then mood and text pieces, then end (or error)."""
         started = time.perf_counter()
+        host_report["last_message_at"] = now()          # background jobs wait two minutes (8.2)
         key = body.session_id or "new"
         mood = body.energy_state.mood_hint if body.energy_state else None
         held = energy_hold.setdefault(key, {"mood": None, "streak": 0, "effective": None})
@@ -191,8 +205,20 @@ def create_app(ollama_url=None, memory_url=None):
             mood = [None]
             try:
                 critiques = await _debate(queue, plan, body.text, context) if plan.lane == "boardroom" else ()
+                pushbacks = []
+                if DECIDE_WORDS.search(body.text):
+                    try:
+                        hits = await ask_agent("check", {"text": body.text, "subject_type": "message",
+                                                         "subject_id": context["message_id"]})
+                        pushbacks = [p["pushback"] for p in hits.get("pushback", []) if p.get("pushback")]
+                    except Exception:
+                        pushbacks = []
                 call = Call(build_prompt(body.text, plan, context, critiques=critiques), 0,
                             temperature=plan.temperature, max_tokens=plan.max_tokens)
+                if pushbacks:
+                    call.messages.insert(1, {"role": "system", "content":
+                        "JARVIS already checked this against the owner's own principles. Begin with this "
+                        "sentence, exactly as written, then answer: " + " ".join(pushbacks)})
                 stripper = MoodStripper()
 
                 def seen():
@@ -316,8 +342,10 @@ def create_app(ollama_url=None, memory_url=None):
                     try:
                         report = c.HostReport(**message.get("payload", {}))
                         host_report["last"] = report.model_dump()
-                    except ValueError as e:
-                        log.warning("events: bad heartbeat (%s)", type(e).__name__)
+                        await ask_agent("host", {**report.model_dump(),
+                                                 "last_message_at": host_report["last_message_at"]})
+                    except ValueError:
+                        log.warning("events: bad heartbeat")
                 elif message.get("type") == "ping":
                     await ws.send_json({"type": "pong"})
         except (WebSocketDisconnect, RuntimeError):
@@ -328,8 +356,14 @@ def create_app(ollama_url=None, memory_url=None):
 
     @app.get("/internal/v1/host")
     async def host():
-        """The last report from the desktop app. Sprint 4's host guard reads it."""
-        return host_report["last"] or {}
+        """The last report from the desktop app. The host guard reads it (section 8.4)."""
+        return {**(host_report["last"] or {}), "last_message_at": host_report["last_message_at"]}
+
+    @app.post("/internal/v1/events")
+    async def internal_events(event: dict):
+        """Services push their live events here; every open desktop app hears them (section 15)."""
+        broker.publish(event)
+        return {"ok": True}
 
     @app.post("/internal/v1/llm")
     async def llm(body: LLMIn):

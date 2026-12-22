@@ -223,6 +223,19 @@ export default function useJarvis() {
   const playRef = useRef(playChunk);
   playRef.current = playChunk;
 
-  return { messages, expression, send, busy, paused, setPaused, report, feed,
-           micOn, pushToTalk, speakerOn, setSpeakerOn, lips, stopPlayback };
+  // the pause switch of section 8.1: background work stays off until it is turned on again
+  const setPausedBoth = useCallback((on) => {
+    setPaused(on);
+    fetch(`/v1/agent/${on ? "pause" : "resume"}`, {
+      method: "POST", headers: { Authorization: `Bearer ${localStorage.getItem("jarvis.token") ?? ""}` },
+    }).catch(() => {});
+  }, []);
+
+  const speak = useCallback((text) => {
+    const socket = voiceSocket();
+    if (socket.readyState === 1) socket.send(JSON.stringify({ type: "speak", text }));
+  }, [voiceSocket]);
+
+  return { messages, expression, send, busy, paused, setPaused: setPausedBoth, report, feed,
+           micOn, pushToTalk, speakerOn, setSpeakerOn, lips, stopPlayback, speak };
 }

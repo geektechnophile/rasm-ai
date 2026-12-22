@@ -97,6 +97,40 @@ SMART_REPLIES = {
 }
 
 
+def contract_reply(body):
+    """A stand-in that speaks the checked contracts: progress items, seed cards, the works.
+
+    It answers what the schema asks for and nothing else, so the checked-retry loop is quiet.
+    """
+    import json as _json
+    import re as _re
+    props = set((body.get("format") or {}).get("properties", {}))
+    text = next((m["content"] for m in reversed(body.get("messages", [])) if m["role"] == "user"), "")
+    text = _re.sub(r"</?note>", "", text).strip()
+    if "items" in props:
+        return extraction_reply(body["messages"])
+    if "expected" in props:
+        return _json.dumps({"tool": "search_memory", "reason": "look for what is already known",
+                            "expected": "ideas and notes about it"})
+    if "goal_met" in props:
+        return _json.dumps({"goal_met": True, "problem": None, "lesson": ""})
+    if "quote_new" in props:
+        return _json.dumps({"relation": "consistent", "confidence": 0.1,
+                            "quote_new": text[:40] or "a", "quote_old": text[:40] or "b",
+                            "explanation": "the demo judge sees no conflict"})
+    if "questions" in props:
+        return _json.dumps({"questions": ["What is the goal?", "What blocks it?", "What is the smallest step?",
+                                          "What would we cut?", "How would we measure it?"]})
+    if "related" in props:
+        return _json.dumps({"related": True, "reason": "the same goal or method", "confidence": 0.8})
+    if "idea" in props and "title" in props:
+        sentence = next(iter(_re.split(r"[.!?]", text)), "An idea")[:60]
+        return _json.dumps({"title": sentence or "An idea", "domain": "professional", "tags": [],
+                            "idea": text[:300] or sentence, "why_it_matters": None,
+                            "open_questions": [], "next_step": "Time the smallest step."})
+    return _json.dumps({"value": text[:80] or "ok"})
+
+
 def extraction_reply(messages):
     """A stand-in for the progress extraction: wins, from sentences that say so.
 
@@ -178,8 +212,8 @@ class FakeOllama:
         self.prompts.append(body)
         if self.replies:
             reply = self.replies.pop(0)
-        elif isinstance(body.get("format"), dict) and "items" in str(body["format"]):
-            reply = extraction_reply(body["messages"])   # the progress check of section 10.4
+        elif isinstance(body.get("format"), dict):
+            reply = contract_reply(body)                # the checked contracts of sections 8 and 10.4
         elif self.smart:
             reply = smart_reply(body["messages"])
         else:

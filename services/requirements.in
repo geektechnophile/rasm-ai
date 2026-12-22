@@ -13,3 +13,5 @@ tokenizers
 uvicorn
 faster-whisper
 kokoro-onnx
+langgraph
+langgraph-checkpoint-sqlite
