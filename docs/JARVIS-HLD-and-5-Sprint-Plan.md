@@ -882,11 +882,13 @@ cd ~ && git clone -b arena/e0a1744f-rasm-ai https://github.com/geektechnophile/r
 3. Build and open the desktop app, write down the recovery code and do the first-run interview. A fresh Ubuntu needs Electron's libraries first (one time); WSLg draws the window on the Windows desktop and shares WSL's localhost, so the app reaches the gateway at `127.0.0.1:8400` by itself:
 
 ```bash
-sudo apt update && sudo apt install -y libnss3 libnspr4 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2   libgtk-3-0 libgbm1 libasound2 libx11-xcb1 libxcomposite1 libxdamage1 libxfixes3 libxrandr2   libxkbcommon0 libxss1 libpango-1.0-0 libcairo2 libatspi2.0-0
+sudo apt update
+sudo apt install -y libnss3 libnspr4 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libgtk-3-0 libgbm1 libx11-xcb1 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libxkbcommon0 libxss1 libpango-1.0-0 libcairo2 libatspi2.0-0
+sudo apt install -y libasound2t64 || sudo apt install -y libasound2   # the name differs: 24.04 vs 22.04
 cd clients/desktop-ui && npm ci && npm run build && npm run electron
 ```
 
-If the window still does not open, run `wsl --update` in Windows (WSLg is part of current WSL). The `npm audit` warnings are in development dependencies only and do not reach the app.
+If the window still does not open, run `wsl --update` in Windows (WSLg is part of current WSL). The `npm audit` warnings are in development dependencies only and do not reach the app. `libasound2` is a virtual package on Ubuntu 24.04 and would make one combined `apt install` refuse the whole list, which is why it is installed separately with a fallback; the `t64` names of the other libraries are picked by `apt` by itself.
 
 4. Pair the phone (the dashboard's QR code), then the watch (through the phone). When the apps are built: `cd clients/android && npm test`, then `adb install -r` each APK.
 
