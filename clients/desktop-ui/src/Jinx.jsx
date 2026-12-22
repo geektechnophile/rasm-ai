@@ -29,6 +29,7 @@ export function jinxExpression(expression = {}, persona = "jarvis", mood = "") {
 
 export default function Jinx({ expression, persona, lips, mood, oldFace = null }) {
   const [front, setFront] = useState(0);
+  const [broken, setBroken] = useState(false);
   const [key, setKey] = useState(jinxExpression(expression, persona, mood));
   const layers = useRef([RENDER[key] ?? IDLE_STANCE, RENDER[key] ?? IDLE_STANCE]);
 
@@ -46,11 +47,11 @@ export default function Jinx({ expression, persona, lips, mood, oldFace = null }
   const talking = lips && Object.keys(lips).length > 0;
   return (
     <div className={"jinx" + (talking ? " jinx-talking" : "")}>
-      {[0, 1].map((i) => (
+      {broken ? oldFace : [0, 1].map((i) => (
         <img key={i} src={layers.current[i]} alt="" draggable={false}
+             onError={() => setBroken(true)}
              style={{ opacity: i === front ? 1 : 0 }} />
       ))}
-      {oldFace}
     </div>
   );
 }

@@ -10,7 +10,9 @@ const { pathToFileURL } = require("node:url");
 
 const API = "127.0.0.1:8400";
 const DIST = path.join(__dirname, "..", "dist");
-const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".json": "application/json" };
+const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml",
+  ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+  ".gif": "image/gif", ".webp": "image/webp", ".mp4": "video/mp4", ".glb": "model/gltf-binary" };
 
 // WSLg's GPU process often fails to initialize ("Exiting GPU process due to errors").
 // The face is a plain window and renders fine on the CPU, so on WSL turn hardware acceleration off.
