@@ -3,11 +3,11 @@
  * The level lives in a mutable ref and only a throttled state mirror updates React,
  * so 30 Hz of audio never causes 30 re-renders. Read .current in animation frames.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { Audio } from 'expo-av';
 
 export interface AudioLevel {
-  level: React.MutableRefObject<number>;   // 0.0 – 1.0, safe to read every frame
+  level: MutableRefObject<number>;   // 0.0 – 1.0, safe to read every frame
   micOn: boolean;
   startMic: () => Promise<void>;
   stopMic: () => void;

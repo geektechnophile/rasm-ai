@@ -15,13 +15,29 @@ import json
 import os
 import re
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field   # noqa: F401
 from starlette.applications import Starlette
 from starlette.responses import JSONResponse
 from starlette.routing import Route, WebSocketRoute
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
-from schemas.avatar_event import AvatarEvent, ExpressionId, PersonaId
+try:
+    from schemas.avatar_event import AvatarEvent, ExpressionId, PersonaId
+except ImportError:                                     # inside the app image: same contract, inlined
+    from typing import Literal
+    from pydantic import BaseModel
+    AvatarState = Literal["IDLE", "WALKING", "LISTENING", "SPEAKING", "EXCITED", "ANGRY", "LAUGHING", "SLEEPING"]
+    ExpressionId = Literal["sly_smirk", "bored", "angry_soot", "manic_pink", "scream_rage", "sad_downturned"]
+    PersonaId = Literal["architect", "skeptic", "lateral", "deadpool"]
+
+    class AvatarEvent(BaseModel):
+        state: AvatarState
+        expression: ExpressionId
+        persona: PersonaId = "architect"
+        intensity: float = Field(ge=0.0, le=1.0)
+        audio_level: float = Field(default=0.0, ge=0.0, le=1.0)
+        caption: str = ""
+        watch_summary: str = Field(default="", max_length=140)
 
 HOST = os.environ.get("AVATAR_HOST", "0.0.0.0")
 PORT = int(os.environ.get("AVATAR_PORT", "8765"))

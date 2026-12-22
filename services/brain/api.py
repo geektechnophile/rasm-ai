@@ -10,6 +10,22 @@ from pydantic import Field, ValidationError
 
 from brain import boardroom
 from brain.expressions import MoodStripper, face
+
+
+def _avatar_push(persona, mood, state_name):
+    """Tell the avatar router what the face just did (fire and forget, section 12b)."""
+    import threading
+
+    def go():
+        try:
+            import httpx
+            httpx.post(os.environ.get("AVATAR_EVENT_URL", "http://avatar:8765/internal/v1/avatar/event"),
+                       json={"mood": state_name, "persona": persona, "intensity": 0.6},
+                       timeout=0.8)
+        except Exception:
+            pass                                    # the avatar resting is never worth a chat error
+
+    threading.Thread(target=go, daemon=True).start()
 from brain.llm_queue import Call, LLMQueue
 from brain.ollama import Ollama
 from brain.router import build_prompt, budgets, cut, first_sentence, route, tool_format
@@ -132,6 +148,7 @@ def create_app(ollama_url=None, memory_url=None):
         expression, style = face(persona, mood, state_name)
         event = {"type": "state.expression", "at": now(), "payload": {**style, **expression.model_dump()}}
         broker.state["expression"] = event
+        _avatar_push(persona, mood, state_name)         # the Jinx avatar follows the same face
         broker.publish(event)
 
     @contextlib.asynccontextmanager

@@ -101,6 +101,13 @@ services:
     volumes: ["./config:/config:ro", "./models:/models:ro"]
     depends_on: [brain, memory]
 
+  avatar:
+    <<: *app
+    command: ["python", "-m", "avatar_router"]
+    environment: *env
+    ports: ["8765:8765"]                # ws://<laptop>:8765/avatar for phone and watch
+    depends_on: [brain]
+
   sync:
     <<: *app
     command: ["python", "-m", "sync"]
