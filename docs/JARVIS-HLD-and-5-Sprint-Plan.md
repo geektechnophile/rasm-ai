@@ -701,6 +701,22 @@ One window behind the face: chat, proposals to approve, goals and scoreboard, pr
 
 **"Forget this"** removes the words, audio, vectors, notes and search entries of an idea, and the phone erases its copy at the next sync (Appendix D, part 9). A conversation that mentions the idea is separate, and can be forgotten the same way. Old backups keep it for at most 4 weeks, and finished runs for at most 90 days. An edit that arrives later for a forgotten idea is dropped.
 
+# 12b. The Jinx Avatar (offline)
+
+The human-like avatar runs 100% offline: a live video MVP (multi-clip looping
+`JinxLiveVideoAvatar` with 200 ms cross-fades and a turnaround-PNG fallback) and a
+real-time 3D rig (`JinxAvatar3D`, ARKit-52 morph targets when the GLB has them,
+bone-rotation fallback otherwise — zero code changes between the two). One prop
+toggles between them; the complete UI (`VoiceCompanionScreen`: Live Dock, Stage,
+Phone; `WatchMicroView`: the circular OLED card) lives in `clients/android/jinx/`,
+installed into any React Native app with the idempotent `setup_rn_jinx.sh`.
+
+The backend is `services/avatar_router.py`: the brain's mood/persona/intensity
+becomes one `AvatarEvent` (`schemas/avatar_event.py` is the contract) over a local
+WebSocket at `ws://<laptop>:8765/avatar`, with the Deadpool one-sentence watch cap
+enforced in code. Clients reconnect in under two seconds and rest at IDLE offline.
+Clips and the GLB are bundled locally; zero remote asset URLs, zero cloud calls.
+
 # 13. Gravity Sync
 
 ## 13.1 How it works
