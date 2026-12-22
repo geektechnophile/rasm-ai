@@ -126,6 +126,10 @@ def create_app(store=None, llm=None, events=None, data_dir=None):
                                                 subject_type=body.subject_type,
                                                 subject_id=body.subject_id)}
 
+    @app.post("/internal/v1/proposals/{proposal_id}/decide")
+    def decide_internal(proposal_id: str, body: Decide):
+        return decide(proposal_id, body)        # the phone may decide through the sync service
+
     @app.post("/internal/v1/contradictions/{contradiction_id}/decide")
     def decide_contradiction(contradiction_id: str, body: DecideContradiction):
         from agent import contradiction

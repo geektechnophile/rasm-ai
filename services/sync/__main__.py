@@ -1,8 +1,5 @@
-from common.service import not_built_app, run
-
-
-def create_app():
-    return not_built_app("sync", sprint=5)
+from common.service import run
+from sync.api import create_app
 
 
 if __name__ == "__main__":

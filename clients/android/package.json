@@ -1,0 +1,9 @@
+{
+  "name": "jarvis-android",
+  "private": true,
+  "type": "module",
+  "workspaces": ["shared", "phone", "watch"],
+  "scripts": {
+    "test": "node --test shared/test/*.test.mjs"
+  }
+}

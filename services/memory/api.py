@@ -500,6 +500,11 @@ def create_app(data="/data", models="/models", qdrant_url=None, embed=None):
                                          title=body["title"], body=body["body"],
                                          seed_id=body.get("seed_id"))
 
+    @app.get("/internal/v1/drafts")
+    def draft_list(title: str | None = None, kind: str | None = None):
+        with vault.tx() as db:
+            return agent_store.draft_list(db, title=title, kind=kind)
+
     @app.get("/internal/v1/circular")
     def internal_circular():
         with vault.tx() as db:

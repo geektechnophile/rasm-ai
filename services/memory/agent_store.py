@@ -322,3 +322,13 @@ def draft_put(db, now, *, actor, kind, title, body, seed_id=None, artifact_id=No
            VALUES (:id, :seed_id, :kind, :title, :body, :created_by, :created_at)""",
         row)
     return row
+
+
+def draft_list(db, *, title=None, kind=None):
+    rows = db.execute("SELECT * FROM artifacts ORDER BY created_at").fetchall()
+    out = [dict(r) for r in rows]
+    if title is not None:
+        out = [r for r in out if r.get("title") == title]
+    if kind is not None:
+        out = [r for r in out if r.get("kind") == kind]
+    return out

@@ -105,7 +105,7 @@ services:
     <<: *app
     command: ["python", "-m", "sync"]
     environment: *env
-    volumes: ["./config:/config:ro"]
+    volumes: ["./config:/config:ro", "./data/sync:/data/sync"]
     depends_on: [memory]
 
 networks:
