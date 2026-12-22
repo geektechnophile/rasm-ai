@@ -862,10 +862,10 @@ swap=8GB
 
 In Docker Desktop: Settings → Resources → WSL integration → enable the Ubuntu distro. In Windows Settings: make the home Wi-Fi a **Private** network (Windows 11 marks new networks Public, and the firewall of step 3 then blocks the phone).
 
-1. Put the code in Linux storage — the setup script refuses `/mnt/c`, where the database is slow and can break:
+1. Put the code in Linux storage — the setup script refuses `/mnt/c`, where the database is slow and can break. Clone the branch `arena/e0a1744f-rasm-ai`, which carries all five sprints:
 
 ```bash
-cd ~ && git clone https://github.com/geektechnophile/rasm-ai.git jarvis-local && cd jarvis-local
+cd ~ && git clone -b arena/e0a1744f-rasm-ai https://github.com/geektechnophile/rasm-ai.git jarvis-local && cd jarvis-local
 ```
 
 2. Run `scripts/setup_idempotent.sh` (with `chmod +x scripts/*.sh` first). It checks what exists before each step, then:
