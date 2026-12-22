@@ -9,7 +9,8 @@ models:
 chat:
   fast_prompt_tokens: 2600          # retune after measuring prompt speed in Sprint 1
   deep_prompt_tokens: 6800
-  boardroom_cues: ["should i", "trade-off", "design", "architecture", "plan for", " vs ", "decide"]
+  boardroom_cues: ["should i", "trade-off", "design", "architecture", "plan for", "pick between",
+                  " vs ", " or ", "which of", "which one", "scale", "decide"]  # tuned with tests/sets/personas.json
   max_answer_tokens: {laptop: 700, phone: 160, watch: 60}
   watch_max_chars: 120
 

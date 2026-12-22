@@ -6,18 +6,19 @@
 Checks what can be checked in code — the mood line, the watch's one sentence, the reported
 persona — and writes every answer to data/reports/personas.md so a human can judge the voice.
 """
-import json, sys, urllib.request
+import json, os, sys, urllib.request
 from pathlib import Path
 
 API = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8400"
+TOKEN = os.environ.get("JARVIS_TOKEN", "")   # the device token the CLI printed
 cases = json.loads(Path("tests/sets/personas.json").read_text())
 report, passed = ["# Persona test set (section 17.2)", ""], 0
 
 for case in cases:
     body = json.dumps({"text": case["prompt"], "device": case["device"],
                        "persona": None if case["persona"] == "boardroom" else case["persona"]}).encode()
-    request = urllib.request.Request(f"{API}/v1/chat", data=body,
-                                     headers={"Content-Type": "application/json"})
+    request = urllib.request.Request(f"{API}/v1/chat", data=body, headers={
+        "Content-Type": "application/json", "Authorization": f"Bearer {TOKEN}"})
     text, persona, lane = "", "?", "?"
     with urllib.request.urlopen(request, timeout=300) as stream:
         for line in stream:

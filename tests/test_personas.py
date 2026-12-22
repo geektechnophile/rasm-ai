@@ -32,7 +32,8 @@ def test_the_watch_and_the_tired_user_stay_with_plain_jarvis():
 
 
 def test_a_decision_question_opens_the_boardroom():
-    for text in ("Should I use SQLite or Postgres?", "What is the trade-off here?", "Help me plan for the launch"):
+    for text in ("Should I use SQLite or Postgres?", "What is the trade-off here?", "Help me plan for the launch",
+                 "SQLite or Postgres for the shop?", "Which of these two options wins?", "How should this scale?"):
         assert route("laptop", None, cfg=None or config(), text=text).lane == "boardroom"
     assert route("laptop", None, config(), text="hello there").lane == "fast"
 
