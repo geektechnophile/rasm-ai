@@ -1,6 +1,6 @@
 /* First run: the interview records five principles and three goals. The contradiction detector
    needs them before anything else makes sense (design document, sections 11.5 and 17.1). */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 const PRINCIPLES = [
   { kind: "principle", ask: "What must JARVIS always do, whatever else happens?" },
@@ -16,9 +16,42 @@ const GOALS = [
 ];
 
 export default function Interview({ onDone }) {
-  const [step, setStep] = useState(-1);       // -1: token, then 0..4 principles, then 5..7 goals
+  const [step, setStep] = useState(-1);       // -1: connect, then 0..4 principles, then 5..7 goals
   const [answers, setAnswers] = useState({});
   const [saving, setSaving] = useState(false);
+  const [vault, setVault] = useState(null);   // {exists, unlocked}, once known
+  const [secret, setSecret] = useState("");   // the master key or the recovery code
+  const [code, setCode] = useState("");       // the recovery code of a brand-new vault
+  const [confirm, setConfirm] = useState("");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (step === -1 && vault === null) {
+      fetch("/v1/memory/vault").then((r) => r.json()).then(setVault).catch(() => setVault({ error: true }));
+    }
+  }, [step, vault]);
+
+  const create = async () => {
+    setError("");
+    const r = await fetch("/v1/memory/vault/unlock", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ create: true, device_name: "desktop app" }) });
+    const out = await r.json();
+    if (out.error) { setError(out.error.message); return; }
+    localStorage.setItem("jarvis.token", out.token);   // this device's own token, on this machine only
+    setCode(out.recovery_code);
+  };
+
+  const pair = async () => {
+    setError("");
+    const text = secret.trim();
+    const isKey = /^[0-9a-fA-F]{64}$/.test(text);
+    const r = await fetch("/v1/memory/vault/unlock", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...(isKey ? { key: text } : { recovery_code: text }), device_name: "desktop app" }) });
+    const out = await r.json();
+    if (out.error) { setError(out.error.message); return; }
+    localStorage.setItem("jarvis.token", out.token);   // a fresh token for this device
+    setStep(0);
+  };
 
   const save = async () => {
     setSaving(true);
@@ -43,17 +76,51 @@ export default function Interview({ onDone }) {
   };
 
   if (step === -1) {
+    if (code) {
+      const last = code.split("-").pop();
+      return (
+        <div className="interview">
+          <h1>Your recovery code</h1>
+          <p>Write it on paper now. It is shown only this once, and without it a backup cannot be
+            opened on another computer.</p>
+          <pre style={{ fontSize: 18, letterSpacing: 1 }}>{code}</pre>
+          <input placeholder={`type the last 7 characters (${last})`} value={confirm}
+                 onChange={(e) => setConfirm(e.target.value)} />
+          <footer>
+            <button disabled={confirm.trim().toUpperCase() !== last} onClick={() => setStep(0)}>I wrote it down</button>
+          </footer>
+        </div>
+      );
+    }
     return (
       <div className="interview">
         <h1>Before we start</h1>
-        <p>The desktop app needs this device's token. The CLI printed it when the vault was created
-          (<code>scripts/jarvis devices</code>). It stays on this machine.</p>
-        <input placeholder="device token" defaultValue={localStorage.getItem("jarvis.token") ?? ""}
-               onChange={(e) => localStorage.setItem("jarvis.token", e.target.value)} />
-        <footer>
-          <button onClick={() => setStep(0)}>Next</button>
-          <button className="ghost" onClick={onDone}>Skip the interview</button>
-        </footer>
+        {!vault ? <p>Looking for the memory...</p> : vault.exists ? (
+          <>
+            <p>This memory already exists. Give JARVIS the master key or the recovery code and this
+              app gets a token of its own — it stays on this machine.</p>
+            <input placeholder="master key (64 hex) or recovery code" value={secret}
+                   onChange={(e) => setSecret(e.target.value)} />
+            <p>Or paste the token the CLI kept in <code>data/cli/token</code>:</p>
+            <input placeholder="device token" defaultValue={localStorage.getItem("jarvis.token") ?? ""}
+                   onChange={(e) => localStorage.setItem("jarvis.token", e.target.value)} />
+            {error && <p style={{ color: "#f87171" }}>{error}</p>}
+            <footer>
+              <button onClick={secret.trim() ? pair : () => setStep(0)}>Next</button>
+              <button className="ghost" onClick={onDone}>Skip the interview</button>
+            </footer>
+          </>
+        ) : (
+          <>
+            <p>There is no memory yet on this machine. JARVIS will make an encrypted one and give
+              this app its own token.</p>
+            {error && <p style={{ color: "#f87171" }}>{error}</p>}
+            <footer>
+              <button onClick={create}>Create the encrypted memory</button>
+              <button className="ghost" onClick={onDone}>Skip the interview</button>
+            </footer>
+          </>
+        )}
       </div>
     );
   }

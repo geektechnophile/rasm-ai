@@ -879,7 +879,7 @@ cd ~ && git clone -b arena/e0a1744f-rasm-ai https://github.com/geektechnophile/r
 
 1. `docker compose up -d`, then `scripts/verify_airgap.sh`. Every JARVIS line must say `SEALED`.
 2. `scripts/test.sh` runs the automated tests in a container, without network and without GPU. Then `scripts/check_sprint1.sh` with airplane mode on runs the whole Sprint 1 exit gate and writes its report to `data/reports/`.
-3. Build and open the desktop app, write down the recovery code and do the first-run interview. A fresh Ubuntu needs Electron's libraries first (one time); WSLg draws the window on the Windows desktop and shares WSL's localhost, so the app reaches the gateway at `127.0.0.1:8400` by itself:
+3. Build and open the desktop app. On its first screen the app pairs itself: it creates the memory (or, if one exists, takes the master key or the recovery code) and gets a token of its own that stays on this machine. It shows the recovery code once — write it on paper. Then the first-run interview asks five principles and three goals. A fresh Ubuntu needs Electron's libraries first (one time); WSLg draws the window on the Windows desktop and shares WSL's localhost, so the app reaches the gateway at `127.0.0.1:8400` by itself:
 
 ```bash
 sudo apt update
