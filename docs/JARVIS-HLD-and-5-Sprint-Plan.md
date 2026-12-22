@@ -844,22 +844,48 @@ Errors look like this: `{"error": {"code": "E_BUSY", "message": "...", "retry": 
 
 **You need:** Windows 11 with drive encryption on, the NVIDIA driver, WSL2, Docker Desktop with Engine 28 or newer, and about 60 GB of free disk space (24 GB of it for models).
 
+**This machine:** 32 GB RAM, RTX 4070 with 8 GB VRAM, i9, 1 TB SSD, and Ubuntu on WSL2 with a 50 GB disk. That is the target hardware of section 2 exactly. 50 GB is enough but tight — the whole install takes about 40 GB (24 GB models, ~10 GB images, a few GB of data) — so keep the Ubuntu disk otherwise empty, or extend it once from PowerShell with `wsl --manage Ubuntu --resize 80GB` (or `diskpart` on the `ext4.vhdx` if the WSL version is older). The 32 GB of RAM fit the 22 GB of step 0 with Windows keeping about 10 GB.
+
 **Install (needs internet once)**
 
-1. Set `.wslconfig` (section 2) and restart WSL.
-2. Run `scripts/setup_idempotent.sh`. It checks what exists before each step, then:
+**Step 0 — Windows prep, this machine.** Install the NVIDIA driver **in Windows** (Game Ready or Studio; not inside Ubuntu), then set `C:\Users\<you>\.wslconfig` and restart WSL:
+
+```powershell
+wsl --shutdown
+notepad $env:USERPROFILE\.wslconfig
+```
+```ini
+[wsl2]
+memory=22GB
+swap=8GB
+```
+
+In Docker Desktop: Settings → Resources → WSL integration → enable the Ubuntu distro. In Windows Settings: make the home Wi-Fi a **Private** network (Windows 11 marks new networks Public, and the firewall of step 3 then blocks the phone).
+
+1. Put the code in Linux storage — the setup script refuses `/mnt/c`, where the database is slow and can break:
+
+```bash
+cd ~ && git clone https://github.com/geektechnophile/rasm-ai.git jarvis-local && cd jarvis-local
+```
+
+2. Run `scripts/setup_idempotent.sh` (with `chmod +x scripts/*.sh` first). It checks what exists before each step, then:
    * creates the folders, `.env` with a random `QDRANT_KEY`, and the certificate for phone sync;
    * downloads the images by name (Compose cannot, because `pull_policy: never` is set) and builds `jarvis/app:2.0.0` from `services/`, with every Python package pinned by version and SHA-256;
    * pulls the LLMs with a throw-away Ollama on its own `setup` network — the normal Ollama container is sealed and cannot download anything — creates the `qwen3.5-text:9b` and `qwen3.5-text:4b` models from the same weights without the image part, and checks every file against `models.lock`. Weights an Ollama already had on this laptop are copied instead of downloaded;
    * downloads the embedding model (and later the speech models) and checks each one against `models.lock`.
-3. Run `scripts/firewall.ps1`.
+3. In Windows, as administrator: `powershell -ExecutionPolicy Bypass -File scripts\firewall.ps1`. Then the home Wi-Fi must be Private, or the phone cannot reach the laptop.
 
 **Start**
 
 1. `docker compose up -d`, then `scripts/verify_airgap.sh`. Every JARVIS line must say `SEALED`.
 2. `scripts/test.sh` runs the automated tests in a container, without network and without GPU. Then `scripts/check_sprint1.sh` with airplane mode on runs the whole Sprint 1 exit gate and writes its report to `data/reports/`.
-3. Open the desktop app, write down the recovery code and do the first-run interview.
-4. Pair the phone, then the watch.
+3. Build and open the desktop app, write down the recovery code and do the first-run interview:
+
+```bash
+cd clients/desktop-ui && npm ci && npm run build && npm run electron
+```
+
+4. Pair the phone (the dashboard's QR code), then the watch (through the phone). When the apps are built: `cd clients/android && npm test`, then `adb install -r` each APK.
 
 **Every day:** Docker Desktop and the desktop app start when you sign in. The app runs `verify_airgap.sh` through `wsl.exe` at every start. It fails if any container is missing or leaks. Containers need time to start, so the app repeats a failed check for up to 5 minutes before it shows a red warning. Background work stays off until the check passes.
 
