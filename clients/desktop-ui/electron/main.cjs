@@ -12,6 +12,12 @@ const API = "127.0.0.1:8400";
 const DIST = path.join(__dirname, "..", "dist");
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".json": "application/json" };
 
+// WSLg's GPU process often fails to initialize ("Exiting GPU process due to errors").
+// The face is a plain window and renders fine on the CPU, so on WSL turn hardware acceleration off.
+if (process.platform === "linux" && readFileSync("/proc/version", "utf8").toLowerCase().includes("microsoft")) {
+  app.disableHardwareAcceleration();
+}
+
 protocol.registerSchemesAsPrivileged([{ scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 
 app.whenReady().then(() => {
@@ -50,7 +56,8 @@ app.whenReady().then(() => {
   powerMonitor.on("on-ac", () => { onAc = true; });
   powerMonitor.on("on-battery", () => { onAc = false; });
   ipcMain.handle("host-stats", () => new Promise((resolve) => {
-    execFile("nvidia-smi", ["--query-gpu=temperature.memory.used", "--format=csv,noheader,nounits"],
+    const smi = existsSync("/usr/lib/wsl/lib/nvidia-smi") ? "/usr/lib/wsl/lib/nvidia-smi" : "nvidia-smi";
+    execFile(smi, ["--query-gpu=temperature.memory.used", "--format=csv,noheader,nounits"],
       { timeout: 2000 }, (error, out) => {
         const [temp, used] = error ? [] : out.trim().split(/[,\s]+/).map(Number);
         resolve({
