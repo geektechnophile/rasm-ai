@@ -1,0 +1,103 @@
+models:
+  day:      {name: "qwen3.5-text:9b", num_ctx: 8192, think: false}  # setup makes the "-text" models: no image part
+  night:    {name: "gpt-oss:20b", num_ctx: 16384, think: "low"}
+  small:    {name: "qwen3.5-text:4b", num_ctx: 8192, think: false}  # used when "day" does not fit on the GPU
+  embed:    {name: "bge-small-en-v1.5", dim: 384, max_tokens: 512, device: cpu}
+  stt:      {name: "small.en", compute_type: int8, device: cpu, threads: 6}
+  tts:      {engine: kokoro-onnx, voice: "am_michael", device: cpu}
+
+chat:
+  fast_prompt_tokens: 2600          # retune after measuring prompt speed in Sprint 1
+  deep_prompt_tokens: 6800
+  boardroom_cues: ["should i", "trade-off", "design", "architecture", "plan for", " vs ", "decide"]
+  max_answer_tokens: {laptop: 700, phone: 160, watch: 60}
+  watch_max_chars: 120
+
+search:
+  candidates: 20                    # taken from each of the two searches: by meaning and by words
+  keep: 8                           # best results that go into the prompt
+  min_similarity: 0.45              # in a test, right answers scored 0.47 to 0.8, but unrelated text got up to 0.59 too
+  rank_k: 10                        # higher = being first in a list counts for less
+  weight_words: 0.4                 # a shared word says less than a similar meaning
+  recent_boost: 0.15                # a note from today gets 15% more, one from a month ago half of that
+  recent_half_life_days: 30
+  same_domain_boost: 0.10
+  weight_jarvis_said: 0.7           # your own words count for more than JARVIS's old answers
+  weight_you_asked: 0.5             # an old question rarely answers a new one
+
+agent:                              # one step = one PLAN -> ACT -> REFLECT pass
+  budgets:
+    interactive: {max_steps: 8, max_tokens: 6000,  max_seconds: 120}   # tokens = generated, incl. thinking
+    micro:       {max_steps: 4, max_tokens: 3000,  max_seconds: 180}
+    dream_stage: {max_steps: 8, max_tokens: 8000,  max_seconds: 900}
+  dream_total:   {max_tokens: 60000, max_seconds: 5400}
+  tool_attempts: 2
+  tool_result_tokens: 1500
+  max_child_jobs: 5                 # child jobs cannot create more jobs
+  proposal_expires_days: 14
+  job_attempts: 3
+  retry_wait_seconds: [30, 300]
+  breaker: {failures: 5, window_seconds: 60, open_seconds: 300}
+
+triggers:
+  cluster: {min_seeds: 3, window_minutes: 120, quiet_minutes: 10}
+  circular_days: 3                  # same idea on 3 different days, still not started
+  user_quiet_seconds: 120           # background work waits this long after the last chat
+  job_expires_hours: 24
+
+host_guard:                         # background work only; the user is never blocked
+  heartbeat_max_age_seconds: 30     # no fresh heartbeat = not safe
+  require_ac_power: true
+  gpu_temp_pause_c: 83
+  gpu_temp_resume_c: 75
+  max_other_vram_mb: 1500           # GPU memory used by other programs, such as a game
+  retry_after_minutes: 15
+
+dream:
+  window: ["01:00", "06:00"]
+  min_idle_minutes: 15
+  min_hours_between_runs: 20
+  missed_run_idle_minutes: 60       # after a missed night, run at the next idle hour of the day
+  half_life_days: 30
+  max_half_life_proposals: 5
+  debate_packs: {threads: 3, questions: 5}
+  whisper_max_seconds: 45
+  whisper_max_words: 105
+
+contradiction: {top_k: 8, min_similarity: 0.45, min_confidence: 0.70}
+
+progress:
+  auto_confirm_confidence: 0.80
+  goal_match_similarity: 0.60
+  seed_stalled_days: 14
+  conflicts: {late_after: "22:30", late_days_per_week: 3, deadlines_per_week: 2, one_sided_days: 14, one_sided_wins: 5}
+
+nudges:
+  quiet_hours: ["22:00", "07:00"]
+  max_per_day: {laptop: 3, phone: 3, watch: 2}
+  min_gap_minutes: 90
+  halve_after_dismissals: 3
+
+energy:
+  baseline_days: 14                 # your own normal, updated daily
+  min_samples: 20
+  defaults: {wpm: 145, pause_share: 0.20, pitch_sd: 2.5}   # until there are enough samples
+  scattered_ratio: 1.25
+  fatigue_on: 0.60
+  hold_utterances: 2                # must be seen twice in a row before the style changes
+  organise_after_pause_seconds: 5
+  late_night: ["22:30", "05:00"]
+
+voice:
+  end_of_speech_ms: 700
+  barge_in_ms: 250
+  wake_word: {enabled: false, model: "hey_jarvis", threshold: 0.5}
+  keep_raw_audio_days: 7
+
+sync:
+  phone_cache_days: 7
+  max_clock_skew_seconds: 300
+  pairing_code_minutes: 5
+  max_blob_mb: 20
+
+retention: {log_days: 14, finished_runs_days: 90, backups_daily: 7, backups_weekly: 4}

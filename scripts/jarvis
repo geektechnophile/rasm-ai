@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# JARVIS on the command line, until the desktop app comes in Sprint 2.
+#
+#   scripts/jarvis                  talk to it. The first start creates your encrypted memory
+#   scripts/jarvis ask "..."        one question, one answer
+#   scripts/jarvis idea "..."       save an idea. Also: principle "...", find "...", ideas, principles
+#   scripts/jarvis backup           make a backup now (one is made every day anyway)
+#   scripts/jarvis status           is the model fully on the GPU?
+#   scripts/jarvis measure [100]    how fast does the first word come?
+#   scripts/jarvis lock             close the memory and drop the key
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+case ${1:-} in help | -h | --help) sed -n '2,/^set /{/^set /d;s/^# \{0,1\}//;p}' scripts/jarvis; exit ;; esac
+. scripts/lib.sh
+
+gateway=$(docker compose ps -q --status running gateway 2>/dev/null) || true
+[ -n "$gateway" ] || die "JARVIS is not running. Start it with: docker compose up -d"
+mkdir -p data/cli
+
+# The client runs inside the gateway's own network, so it passes the same checks as the desktop app will.
+client() {
+  local options=()
+  [ -s "$TOKEN" ] && options+=(-v "$PWD/$TOKEN:/token:ro")
+  app --network "container:$gateway" -v "$PWD/config:/config:ro" -e JARVIS_CONFIG=/config/jarvis.yaml \
+    "${options[@]}" ${tty:+-t} "$APP" python -m common.client "$@"
+}
+
+# Opens the memory with the stored key or the recovery code. "pair" also gets a token for this command line.
+unlock() {
+  local action=$1 secret answer key token
+  if ! { secret=$(load_key) && answer=$(printf '%s\n' "$secret" | client vault "$action" 2>/dev/null); }; then
+    read -rp "Recovery code: " secret || exit 1
+    answer=$(printf '%s\n' "$secret" | client vault "$action") || exit 1
+  fi
+  read -r key token <<<"$answer"
+  [ "$token" = - ] || (umask 077; printf '%s\n' "$token" >"$TOKEN")
+  [ "$secret" = "$key" ] || save_key "$key" || true
+}
+
+state=
+for try in {1..90}; do
+  state=$(client vault state 2>/dev/null) && break
+  [ "$try" -eq 1 ] && echo "Waiting for JARVIS to start ..." >&2
+  sleep 2
+done
+[ -n "$state" ] || die "JARVIS does not answer. Look at: docker compose ps"
+
+case $state in
+  new)
+    echo "JARVIS has no memory yet. Creating an encrypted one ..."
+    answer=$(client vault create) || exit 1
+    read -r key code token <<<"$answer"
+    (umask 077; printf '%s\n' "$token" >"$TOKEN")
+    save_key "$key" || echo "Windows could not store the key, so JARVIS will ask for the recovery code after every restart."
+    printf '\nYour recovery code:\n\n    %s\n\n' "$code"
+    echo "Write it on paper now. It is shown only this once, and without it a backup cannot be opened on another computer."
+    while [ -t 0 ] && read -rp "Type its last 7 characters to confirm: " answer && [ "${answer^^}" != "${code##*-}" ]; do
+      echo "That does not match."
+    done
+    echo
+    ;;
+  locked) if [ -s "$TOKEN" ]; then unlock unlock; else unlock pair; fi ;;
+  unlocked) [ -s "$TOKEN" ] || unlock pair ;;
+esac
+
+if [ -t 0 ] && [ -t 1 ]; then tty=1; fi
+result=0
+client "$@" || result=$?
+copy_backups
+exit "$result"

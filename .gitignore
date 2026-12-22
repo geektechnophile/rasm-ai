@@ -1,0 +1,9 @@
+# Yours alone. None of this may ever reach Git.
+/.env
+/data/
+/models/
+
+__pycache__/
+.pytest_cache/
+.venv/
+/google_drive/

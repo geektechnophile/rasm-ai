@@ -1,0 +1,8 @@
+# One block is added at the end of the prompt, chosen by code.
+device:
+  laptop: "Full depth is fine."
+  phone: "This will be spoken. At most 3 short sentences."
+  watch: "Exactly 1 sentence, under 120 characters."
+energy:
+  scattered: "At most 3 short bullets that capture what was said. No questions and no criticism yet."
+  fatigued: "At most 2 warm sentences. Save the key point. No pushback tonight; offer to return to it in the morning."

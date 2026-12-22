@@ -1,0 +1,14 @@
+# Used only by scripts/setup_idempotent.sh. The normal Ollama container is sealed and cannot download anything.
+services:
+  fetch:
+    image: ollama/ollama:0.40.25@sha256:d77166071334b4e4f1047054cbf9492e444b2d34dcd4b4dea571ef3aeeed896d
+    pull_policy: never
+    networks: [setup]              # the one network with a way out. No other container is ever on it
+    volumes:
+      - ollama_models:/root/.ollama
+      - ./config/models.lock:/models.lock:ro
+      - ./scripts/fetch_llms.sh:/fetch_llms.sh:ro
+      - ${HOST_MODELS:-./config}:/host:ro      # models of an Ollama that was already installed, if there is one
+    entrypoint: ["bash", "/fetch_llms.sh"]
+networks:
+  setup: {}

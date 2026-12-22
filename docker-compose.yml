@@ -1,0 +1,123 @@
+name: jarvis
+
+x-app: &app
+  image: jarvis/app:2.0.0          # one image for all five services
+  pull_policy: never               # runtime never downloads anything
+  restart: unless-stopped
+  user: "${JARVIS_USER:-1000:1000}"  # the owner of ./data, set by setup
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  networks: [core]
+  dns: ["127.0.0.1"]               # container's own loopback: outside names cannot resolve
+  logging: {driver: json-file, options: {max-size: "10m", max-file: "5"}}
+  healthcheck:
+    test: ["CMD", "python", "-m", "common.health"]
+    interval: 15s
+    timeout: 3s
+    retries: 4
+
+x-env: &env
+  TZ: ${TZ:-UTC}
+  JARVIS_CONFIG: /config/jarvis.yaml
+  HF_HUB_OFFLINE: "1"
+  TRANSFORMERS_OFFLINE: "1"
+  ORT_DISABLE_TELEMETRY: "1"
+  HF_HUB_DISABLE_TELEMETRY: "1"
+  LANGSMITH_TRACING: "false"
+  LANGCHAIN_TRACING_V2: "false"
+
+services:
+  gateway:                         # the only container with published ports
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    pull_policy: never
+    restart: unless-stopped
+    networks: [core, edge]
+    dns: ["127.0.0.1"]
+    ports:
+      - "127.0.0.1:8400:8400"      # desktop app only
+      - "8444:8444"                # phone sync, TLS; Windows Firewall limits it to the home LAN
+    volumes:
+      - ./config/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./data/certs:/certs:ro
+    depends_on: [brain, agent, voice, memory, sync]
+
+  ollama:
+    image: ollama/ollama:0.40.25@sha256:d77166071334b4e4f1047054cbf9492e444b2d34dcd4b4dea571ef3aeeed896d
+    pull_policy: never
+    restart: unless-stopped
+    networks: [core]
+    dns: ["127.0.0.1"]
+    environment:
+      OLLAMA_NO_CLOUD: "1"         # cloud models and web search off
+      OLLAMA_CONTEXT_LENGTH: "8192"
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_MAX_LOADED_MODELS: "1"
+      OLLAMA_KEEP_ALIVE: "30m"
+    volumes: ["ollama_models:/root/.ollama"]
+    healthcheck: {test: ["CMD", "ollama", "list"], interval: 15s, timeout: 5s, retries: 5}
+    deploy:
+      resources:
+        reservations:
+          devices: [{driver: nvidia, count: all, capabilities: [gpu]}]
+
+  qdrant:
+    image: qdrant/qdrant:v1.21.0@sha256:2cbc4543e574deb7df55e41eea0acfe577765ed5c3eebd850e9b6000466aeb23
+    pull_policy: never
+    restart: unless-stopped
+    networks: [core]
+    dns: ["127.0.0.1"]
+    environment:
+      QDRANT__TELEMETRY_DISABLED: "true"
+      QDRANT__SERVICE__API_KEY: ${QDRANT_KEY:?run scripts/setup_idempotent.sh first}
+    volumes: ["qdrant_index:/qdrant/storage"]
+
+  memory:
+    <<: *app
+    command: ["python", "-m", "memory"]
+    environment: {<<: *env, QDRANT_KEY: "${QDRANT_KEY:?}"}
+    volumes: ["./data:/data", "./config:/config:ro", "./models:/models:ro"]
+    depends_on: [qdrant]
+
+  brain:
+    <<: *app
+    command: ["python", "-m", "brain"]
+    environment: *env
+    volumes: ["./config:/config:ro"]
+    depends_on: {ollama: {condition: service_healthy}, memory: {condition: service_started}}
+
+  agent:
+    <<: *app
+    command: ["python", "-m", "agent"]
+    environment: *env
+    volumes: ["./data/agent:/data/agent", "./config:/config:ro"]   # run checkpoints only
+    depends_on: [brain, memory]
+
+  voice:
+    <<: *app
+    command: ["python", "-m", "voice"]
+    environment: *env
+    volumes: ["./config:/config:ro", "./models:/models:ro"]
+    depends_on: [brain, memory]
+
+  sync:
+    <<: *app
+    command: ["python", "-m", "sync"]
+    environment: *env
+    volumes: ["./config:/config:ro"]
+    depends_on: [memory]
+
+networks:
+  core:
+    internal: true                 # no route out, and no published ports either
+    driver_opts:                   # Docker Engine 28 or newer: no route to the host either
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+    ipam: {config: [{subnet: 172.30.0.0/24}]}
+  edge:                            # gateway only: calls can come in, but nothing can go out
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"
+
+volumes:
+  ollama_models:
+  qdrant_index:

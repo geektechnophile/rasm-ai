@@ -1,0 +1,2 @@
+# Shell scripts break with Windows line endings, so keep Linux ones even when Git for Windows checks this out.
+* text=auto eol=lf

@@ -1,0 +1,12 @@
+# Every model file JARVIS uses, with its SHA-256. Setup refuses anything else.
+#
+# llm   name in Ollama   SHA-256 of the weights   name to download
+#       The "-text" models are the same weights without the image part. Ollama would keep 1.9 GB of GPU memory free for
+#       that part, and then qwen3.5:9b does not fit on an 8 GB card.
+# file  path in models/  SHA-256                  address
+llm   qwen3.5-text:9b                   02d45dc1cf451ba2475ac33b301c2dd8f985abe4c182ce04a1f2f5bf0260278d  qwen3.5:9b
+llm   qwen3.5-text:4b                   a9d0a3e1d8c91732a3812becd31f8d4a8ff57414903f226306069f0437e2ac50  qwen3.5:4b
+llm   gpt-oss:20b                       8ecb5d4ad6172c63f9cbf1a07a04e525985a8a11a6e516da02b674c4010de716  gpt-oss:20b
+file  bge-small-en-v1.5/model.onnx      828e1496d7fabb79cfa4dcd84fa38625c0d3d21da474a00f08db0f559940cf35  https://huggingface.co/BAAI/bge-small-en-v1.5/resolve/5c38ec7c405ec4b44b94cc5a9bb96e735b38267a/onnx/model.onnx
+file  bge-small-en-v1.5/tokenizer.json  d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66  https://huggingface.co/BAAI/bge-small-en-v1.5/resolve/5c38ec7c405ec4b44b94cc5a9bb96e735b38267a/tokenizer.json
+# The speech models follow in Sprint 3.

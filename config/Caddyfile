@@ -1,0 +1,38 @@
+{
+	admin off
+	auto_https off
+}
+
+# Desktop app. Published on 127.0.0.1 only.
+http://:8400 {
+	# "route" keeps this exact order. Without it Caddy runs the proxies before the two checks.
+	route {
+		# Any web page open in a browser can call 127.0.0.1, so check who is asking.
+		@wrong_host not host 127.0.0.1 localhost
+		respond @wrong_host 421
+		@web_page {
+			header Origin *
+			not header Origin app://jarvis
+		}
+		respond @web_page 403
+
+		reverse_proxy /v1/voice/* voice:8000
+		reverse_proxy /v1/agent/* agent:8000
+		reverse_proxy /v1/memory/* memory:8000
+		reverse_proxy /v1/sync/* sync:8000
+		reverse_proxy /v1/* brain:8000
+		respond 404
+	}
+}
+
+# Phone. Only the sync API is reachable from the LAN.
+https://:8444 {
+	tls /certs/lan.crt /certs/lan.key
+	route {
+		request_body {
+			max_size 20MB
+		}
+		reverse_proxy /sync/v1/* sync:8000
+		respond 404
+	}
+}
