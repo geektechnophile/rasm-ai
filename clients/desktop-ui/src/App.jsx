@@ -1,5 +1,6 @@
 import { useState } from "react";
 import Face from "./Face.jsx";
+import Jinx from "./Jinx.jsx";
 import Dashboard from "./Dashboard.jsx";
 import Interview from "./Interview.jsx";
 import useJarvis from "./useJarvis.js";
@@ -11,7 +12,9 @@ export default function App() {
   return (
     <div className="app">
       <div className="face-canvas">
-        <Face expression={jarvis.expression} persona={jarvis.messages.at(-1)?.persona ?? "jarvis"} lips={jarvis.lips} />
+        <Jinx expression={jarvis.expression} persona={jarvis.messages.at(-1)?.persona ?? "jarvis"}
+              lips={jarvis.lips} mood={jarvis.messages.at(-1)?.mood ?? ""}
+              oldFace={<Face expression={jarvis.expression} persona={jarvis.messages.at(-1)?.persona ?? "jarvis"} lips={jarvis.lips} />} />
       </div>
       {interviewed
         ? <Dashboard jarvis={jarvis} />
