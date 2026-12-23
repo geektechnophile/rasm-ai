@@ -8,7 +8,10 @@ import os
 
 from common.errors import Fault
 
+from voice import espeak_nocopy
 from voice.lip import shapes_from_loudness, shapes_from_timings
+
+espeak_nocopy.install()   # before the first phonemization: no temp copy of libespeak-ng.so
 
 
 class KokoroTTS:
