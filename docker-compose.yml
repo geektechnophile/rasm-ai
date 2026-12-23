@@ -105,7 +105,8 @@ services:
     <<: *app
     command: ["python", "-m", "avatar_router"]
     environment: *env
-    ports: ["8765:8765"]                # ws://<laptop>:8765/avatar for phone and watch
+    networks: [core, edge]                # edge: core is sealed and publishes nothing
+    ports: ["8765:8765"]                # ws://<laptop>:8765/avatar for the desktop UI, phone and watch
     depends_on: [brain]
 
   sync:

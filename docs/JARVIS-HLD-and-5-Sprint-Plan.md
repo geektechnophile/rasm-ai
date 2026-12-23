@@ -880,10 +880,10 @@ swap=8GB
 
 In Docker Desktop: Settings → Resources → WSL integration → enable the Ubuntu distro. In Windows Settings: make the home Wi-Fi a **Private** network (Windows 11 marks new networks Public, and the firewall of step 3 then blocks the phone).
 
-1. Put the code in Linux storage — the setup script refuses `/mnt/c`, where the database is slow and can break. Clone the branch `arena/e0a1744f-rasm-ai`, which carries all five sprints:
+1. Put the code in Linux storage — the setup script refuses `/mnt/c`, where the database is slow and can break. Clone the working branch (currently `arena/7a7b18b9-rasm-ai`; Arena names each working branch — take the one from your latest session):
 
 ```bash
-cd ~ && git clone -b arena/e0a1744f-rasm-ai https://github.com/geektechnophile/rasm-ai.git jarvis-local && cd jarvis-local
+cd ~ && git clone -b arena/7a7b18b9-rasm-ai https://github.com/geektechnophile/rasm-ai.git jarvis-local && cd jarvis-local
 ```
 
 2. Run `scripts/setup_idempotent.sh` (with `chmod +x scripts/*.sh` first). It checks what exists before each step, then:
@@ -911,7 +911,8 @@ If the window still does not open, run `wsl --update` in Windows (WSLg is part o
 The desktop app is the **Jarvis Avatar UI v2** (rigged Jinx, section 16b). It can also run in the browser: `npm run preview`
 and open `http://localhost:4173` (`/` desktop/phone, `/?view=watch`, `/devices.html`, `/?dev` rig diagnostics). With
 `docker compose up -d` the UI talks to the avatar service at `ws://127.0.0.1:8765/avatar` and the brain answers through it —
-no hardcoded replies. The stack needs the avatar service installed once: `bash scripts/install_stack.sh` (section 16b).
+no hardcoded replies. After every `git pull`, rebuild the app image so the avatar service runs the new code:
+`docker build --target app -t jarvis/app:2.0.0 services` (section 16b).
 
 4. Pair the phone (the dashboard's QR code), then the watch (through the phone). When the apps are built: `cd clients/android && npm test`, then `adb install -r` each APK.
 
@@ -930,7 +931,8 @@ What shipped after the five sprints (the numbered build log; commit keys on the 
    Sprints AVT-101…AVT-203: 105 tests + the 53 physics = **133 green** (`pytest tests`, nothing moves without an event; the tiny
    face is the DPR/camera/frustum calibration test for the rig).
 2. **Stack integration:** the avatar service (`services/avatar_router.py`, WS `ws://<laptop>:8765/avatar`, contract in
-   `schemas/avatar_event.py`) + `compose.stack.yml` service + brain bridge (`_avatar_push` after every reply and every mood push,
+   `schemas/avatar_event.py`) in `docker-compose.yml` (on `core` **and** `edge` — `core` is sealed and publishes nothing)
+   + brain bridge (`_avatar_push` after every reply and every mood push,
    `GET /internal/v1/avatar/state` with the one-sentence cap applied to the caption) + phone/watch Jinx screens (swipe left of
    Timeline; the watch face is two eyes, its Jinx screen shows the mood). Desktop Jinx window (`clients/desktop-ui/Jinx.jsx` +
    8 `/static/jinx_*.png` states, mood polling), Electron fixes (strict MIME map, `--app` protocol).
@@ -941,20 +943,33 @@ What shipped after the five sprints (the numbered build log; commit keys on the 
    The backend contract is **`clients/desktop-ui/docs/BACKEND_CONTRACT.md`**: the avatar router speaks it (WS `:8765/avatar`,
    `session → conversation(idle|listening|thinking|speaking) → transcript → speech|replyEnd|error` out,
    `hello|userText|userSpeechStart/End|cancel|playback|clearData` in). **Replies are dynamic** — every `userText` goes to the
-   brain LLM (`POST {BRAIN_URL}/internal/v1/llm`, persona + mood in the prompt) and is optionally voiced via
-   `VOICE_URL=/v1/voice/speak` (visemes synthesized from the text when the engine returns none). Mood/persona arrive as
-   `emotion` events (`POST /internal/v1/avatar/event`, `GET /internal/v1/avatar/state`, wav at `GET /audio/{id}.wav`).
+   brain LLM (`POST {BRAIN_URL}/internal/v1/llm`, persona + mood in the prompt) as a **multi-turn conversation** (the session
+   keeps its history; body orders like "walk", "sit", "stop" move the avatar before the answer; the companion greets first,
+   once per session). **Voice both ways** goes through the voice service: `POST /v1/voice/speak` returns sound plus lip
+   timings, served as a wav at `GET /audio/{id}.wav` with the contract's `visemes`; the microphone's PCM
+   (`userSpeechEnd.audio`) is transcribed by `POST /v1/voice/transcribe` and answered the same way. Mood/persona arrive as
+   `emotion` events (`POST /internal/v1/avatar/event`, `GET /internal/v1/avatar/state`).
    Routes: `/` desktop/phone, `/?view=watch`, `/devices.html`, `/?dev` rig diagnostics, `/?flat`. Mode switch in
-   `public/config.json` (`"ui": "hardcoded" | "websocket"`, `url: ws://127.0.0.1:8765/avatar`). Tests: `npm test` (32 vitest)
-   + `tests/test_avatar_router.py` (contract, llm, flow, cancel, mood) — 133 python tests green overall.
+   `public/config.json` (`"backend": "hardcoded" | "websocket"`, `url: ws://127.0.0.1:8765/avatar`; the fallback is
+   websocket — the canned lines run only when the config says so). Tests: `npm test` (vitest) + `tests/test_avatar_router.py`
+   (envelope, llm, history, actions, voice chunk, transcribe, greet, cancel, mood) — the whole python suite is green.
 
-**Running the avatar stack:** `scripts/install_stack.sh` copies the stack compose + env files and prints
-`bash scripts/start_avatar_qwen25.sh` for the laptop's `avatar_qwen25` (RTX 4070, AVT-203). Then `docker compose up -d`
-starts `avatar` on port **8765** next to brain (8400) and voice (8500). **Power watchdog (optional):** `sudo apt install -y
-python3-gpiozero gpiozero lgpio && sudo cp scripts/jarvis-power-watchdog.{py,service} /opt/jarvis/… && systemctl enable
-jarvis-power` — GPIO17→IN pin 11, GPIO27→OUT pin 13, relay IN←GPIO22: up = all four lines, 60 s each, 30 s cool-down;
-pull IN low = sleep now, pull low twice within 2 s = full shutdown. Avatar failure is fail-soft everywhere: no avatar service
-means the reply still lands in text/brain/phone/watch.
+**Running the avatar stack:** the avatar service is part of `docker-compose.yml`. After a pull, rebuild the app image
+(all five services run from it), then start the stack and check the socket:
+
+```bash
+cd ~/jarvis-local && git pull
+docker build --target app -t jarvis/app:2.0.0 services
+docker compose up -d
+docker compose ps avatar                 # must be Up (healthy)
+curl -s http://127.0.0.1:8765/internal/v1/avatar/state   # {"mood": ...}
+```
+
+`avatar` sits on `core` **and** `edge` — `core` is sealed and publishes no ports, so `edge` is what makes `8765:8765`
+reachable from the laptop (and, with the Windows firewall rule, from the phone and watch). The brain answers through
+`BRAIN_URL` (default `http://brain:8000`) and the voice flows through `VOICE_URL` (default `http://voice:8000`); both
+defaults are correct inside the compose network. Avatar failure is fail-soft everywhere: no avatar service means the
+reply still lands in text/brain/phone/watch.
 
 **New UI on the laptop:** `cd ~/jarvis-local/clients/desktop-ui && npm install && npm run build`, then either
 `npm run preview` → `http://localhost:4173` (browser; the app reaches `ws://127.0.0.1:8765/avatar` when the stack is up and
