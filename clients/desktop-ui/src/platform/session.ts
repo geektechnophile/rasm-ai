@@ -8,7 +8,7 @@ export interface Session { config: AppConfig; ctl: AvatarController; mic: Microp
 export function createSession(config: AppConfig): Session {
   const player = new WebAudioPlayer(), mic = new Microphone(), backend = createBackend(config), reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const ctl = new AvatarController(backend, player, storage, readSettings(storage.get('avatar.settings'), reduced));
-  mic.onStart = () => ctl.speechStart(); mic.onEnd = ms => ctl.speechEnd(ms);
+  mic.onStart = () => ctl.speechStart(); mic.onEnd = ms => ctl.speechEnd(ms, mic.takePcm() ?? undefined);
   const unlock = () => player.unlock(); addEventListener('pointerdown', unlock); addEventListener('keydown', unlock);
   const off = ctl.subscribe(() => { mic.avatarSpeaking = ctl.getView().conversation === 'speaking'; }); let last = performance.now();
   const timer = setInterval(() => { const n = performance.now(); ctl.tick(Math.min(5, (n - last) / 1000)); last = n; ctl.userLevel = mic.state === 'hearing' ? mic.level : null; }, 60); ctl.start();
