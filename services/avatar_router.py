@@ -324,6 +324,7 @@ async def avatar_ws(ws: WebSocket):
                 # no transcript echo: the UI already shows what the user typed (voice gets one)
                 text = str(m.get("text", ""))[:2000]
                 if text.strip():
+                    s.cancelled.clear()                     # Stop ends the old turn, never the new one
                     asyncio.create_task(router.answer(s, text))
             elif kind == "persona":
                 router.use_persona(str(m.get("persona", "")))
@@ -333,6 +334,7 @@ async def avatar_ws(ws: WebSocket):
                 audio = m.get("audio") or {}
                 b64 = str(audio.get("base64") or "")
                 if b64:
+                    s.cancelled.clear()
                     await s.send("conversation", {"state": "thinking"})
                     asyncio.create_task(router.hear(s, b64))
                 else:

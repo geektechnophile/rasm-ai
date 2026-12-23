@@ -97,7 +97,9 @@ services:
   voice:
     <<: *app
     command: ["python", "-m", "voice"]
-    environment: *env
+    environment: {<<: *env, TMPDIR: /dev/shm}   # phonemizer copies libespeak-ng.so to a temp dir and dlopens it
+    tmpfs: ["/tmp:rw,exec,nosuid,nodev,size=512m"]  # docker's tmpfs defaults to noexec: that killed espeak
+    shm_size: 256mb
     volumes: ["./config:/config:ro", "./models:/models:ro"]
     depends_on: [brain, memory]
 

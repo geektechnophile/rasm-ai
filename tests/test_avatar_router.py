@@ -8,15 +8,26 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "services")]
 
+from starlette.websockets import WebSocketDisconnect             # noqa: E402
+
 import avatar_router as ar                                     # noqa: E402
 
 
 class FakeWS:
-    def __init__(self):
+    def __init__(self, incoming=()):
         self.sent = []
+        self.incoming = [json.dumps(m) for m in incoming]
+
+    async def accept(self):
+        pass
 
     async def send_text(self, text):
         self.sent.append(json.loads(text))
+
+    async def receive_text(self):
+        if not self.incoming:
+            raise WebSocketDisconnect(1000)
+        return self.incoming.pop(0)
 
 
 class FakeResp:
@@ -138,6 +149,30 @@ def test_stop_brings_the_body_back():
     moves = [(m["type"], m["payload"]) for m in sent if m["type"] in ("posture", "gesture")]
     assert ("posture", {"posture": "standing"}) in moves
     assert ("gesture", {"name": "stopPalm"}) in moves
+
+
+def test_stop_only_stops_the_current_reply():
+    """Pressing Stop must not silence the session forever — the next turn speaks again."""
+    msgs = [{"type": "userText", "text": "first"},
+            {"type": "cancel", "reason": "button"},
+            {"type": "userText", "text": "second"}]
+    ws = FakeWS(msgs)
+
+    async def fake_llm(t, p, h=()):
+        return "Beta one. Beta two. Beta three." if "second" in t else "Alpha one. Alpha two."
+
+    async def fake_speak(sentence, base=""):
+        return None, 1.0, []
+
+    ar.router.llm_reply, ar.router.speak = fake_llm, fake_speak
+
+    async def run():
+        await ar.avatar_ws(ws)
+        await asyncio.sleep(0.1)                    # let the answer tasks finish
+
+    asyncio.run(run())
+    texts = [m["payload"]["text"] for m in ws.sent if m["type"] == "speech"]
+    assert texts.count("Beta one.") == 1 and texts.count("Beta three.") == 1   # the new turn spoke fully
 
 
 def test_cancel_stops_the_reply():
