@@ -1,0 +1,76 @@
+[
+{"id":"greet","match":["hello","hi","hey","good morning","good to see you","good evening","good afternoon","namaste"],"try":"Hey, good to see you","sentences":[
+ {"text":"Hey, you're back!","emotion":"excited","intensity":0.7,"gesture":"wave","on":"hey"},
+ {"text":"I kept the lights on. What are we building today?","emotion":"happy","intensity":0.5,"gesture":"openPalms","on":"what"}]},
+{"id":"howareyou","match":["how are you","how do you feel","you okay"],"try":"How are you?","sentences":[
+ {"text":"Wide awake and slightly bored, which is a dangerous mix.","emotion":"happy","intensity":0.6,"gesture":"handOnHip","on":"slightly"},
+ {"text":"How about you?","emotion":"neutral","intensity":0.2,"gesture":"offerRight","on":"you"}]},
+{"id":"who","match":["who are you","your name","what are you"],"try":"Who are you?","sentences":[
+ {"text":"I'm the face of your local assistant.","emotion":"happy","intensity":0.5,"gesture":"handOnHeart","on":"face"},
+ {"text":"The thinking happens on your own machine. I just make it less dull to look at.","emotion":"happy","intensity":0.6,"gesture":"shrug","on":"dull"}]},
+{"id":"abilities","match":["what can you do","help me","abilities","features"],"try":"What can you do?","sentences":[
+ {"text":"Three things.","emotion":"neutral","intensity":0.3,"gesture":"countThree","on":"three"},
+ {"text":"I listen, I think it through, and I talk back.","emotion":"happy","intensity":0.4,"gesture":"beatBoth","on":"think"},
+ {"text":"You can also tell me to sit down, walk around or go to sleep. Try me.","emotion":"excited","intensity":0.5,"gesture":"pointViewer","on":"try"}]},
+{"id":"joke","match":["joke","funny","make me laugh"],"try":"Tell me a joke","sentences":[
+ {"text":"Why did the robot go on holiday?","emotion":"happy","intensity":0.5,"gesture":"raiseFinger","on":"why"},
+ {"text":"It needed to recharge its batteries!","emotion":"laughing","intensity":0.9,"gesture":"coverMouth","on":"batteries"}]},
+{"id":"goodnews","match":["passed","promotion","got the job","good news","i won","we won","finished my project"],"try":"I passed my exam!","sentences":[
+ {"text":"No way! You did it!","emotion":"excited","intensity":1.0,"gesture":"celebrate","on":"did"},
+ {"text":"All those late nights paid off. I'm properly proud of you.","emotion":"happy","intensity":0.8,"gesture":"handOnHeart","on":"proud"}]},
+{"id":"sadnews","match":["sad","died","passed away","lost my","failed","lonely","bad day","depressed","upset"],"try":"I had a really bad day","sentences":[
+ {"text":"I'm sorry. That sounds really heavy.","emotion":"sad","intensity":0.8,"gesture":"handOnHeart","on":"sorry"},
+ {"text":"You don't have to fix it tonight. I can just listen for a while, if you want.","emotion":"sad","intensity":0.45,"gesture":"offerRight","on":"listen"}]},
+{"id":"angry","match":["stole","stolen","cheated","unfair","they lied","broke my"],"try":"Someone stole my bike","sentences":[
+ {"text":"They did what?","emotion":"angry","intensity":0.8,"gesture":"fists","on":"what"},
+ {"text":"That is not okay. Write down the time and the place, and report it before anything else.","emotion":"angry","intensity":0.5,"gesture":"chop","on":"not"}]},
+{"id":"rocket","match":["rocket","explain"],"try":"Explain how a rocket works","sentences":[
+ {"text":"A rocket works by throwing mass backwards, very fast.","emotion":"neutral","intensity":0.3,"gesture":"explain","on":"throwing"},
+ {"text":"Fuel burns, hot gas shoots down, and the rocket is pushed up.","emotion":"happy","intensity":0.4,"gesture":"pointUp","on":"up"},
+ {"text":"It doesn't push against the air, so it works in empty space too.","emotion":"neutral","intensity":0.3,"gesture":"disagree","on":"doesn't"},
+ {"text":"And yes, it is the best controlled explosion ever invented.","emotion":"excited","intensity":0.8,"gesture":"bigSize","on":"explosion"}]},
+{"id":"tea","match":["tea or coffee","coffee","is tea better"],"try":"Tea or coffee?","sentences":[
+ {"text":"Coffee, obviously.","emotion":"happy","intensity":0.6,"gesture":"agree","on":"coffee"},
+ {"text":"Tea is lovely, but nobody ever finished a project at three in the morning on chamomile.","emotion":"happy","intensity":0.5,"gesture":"weigh","on":"lovely"}]},
+{"id":"disagree","match":["pineapple","flat earth","is the earth flat"],"try":"Is the Earth flat?","sentences":[
+ {"text":"No. Not even a little.","emotion":"confused","intensity":0.6,"gesture":"disagree","on":"no"},
+ {"text":"Ships sink below the horizon from the bottom up, and time zones exist.","emotion":"neutral","intensity":0.3,"gesture":"explain","on":"horizon"}]},
+{"id":"privacy","match":["recording me","are you recording","privacy","who can hear","my data","private"],"try":"Are you recording me?","sentences":[
+ {"text":"No. The microphone is only on while you see its light.","emotion":"neutral","intensity":0.2,"gesture":"stopPalm","on":"no"},
+ {"text":"Nothing you say is saved as audio, and you can clear this conversation in settings.","emotion":"neutral","intensity":0.3,"gesture":"pointRight","on":"clear"}]},
+{"id":"story","match":["story","tell me something long","keep talking"],"try":"Tell me a story","sentences":[
+ {"text":"Once, there was a lighthouse that nobody visited.","emotion":"neutral","intensity":0.3,"gesture":"explain","on":"lighthouse"},
+ {"text":"Every night it lit up the water, and every night the water was empty.","emotion":"sad","intensity":0.4,"gesture":"offerLeft","on":"empty"},
+ {"text":"Then one evening, a tiny boat came past, completely lost.","emotion":"excited","intensity":0.5,"gesture":"pinch","on":"tiny"},
+ {"text":"The keeper ran down the stairs and waved both arms like a windmill.","emotion":"happy","intensity":0.7,"gesture":"bigSize","on":"both"},
+ {"text":"The boat turned, missed the rocks by a metre, and drifted into the harbour.","emotion":"happy","intensity":0.5,"gesture":"beatRight","on":"rocks"},
+ {"text":"The sailor looked up and said, I knew somebody would be home.","emotion":"happy","intensity":0.8,"gesture":"handOnHeart","on":"home"}]},
+{"id":"idea","match":["idea","inspire me","bored","surprise me"],"try":"Give me an idea","sentences":[
+ {"text":"Hmm, let me think.","emotion":"confused","intensity":0.35,"gesture":"chinTouch","on":"think"},
+ {"text":"Build something useless and beautiful. A clock that only runs when you smile at it.","emotion":"excited","intensity":0.8,"gesture":"raiseFinger","on":"useless"}]},
+{"id":"thanks","match":["thank you","thanks","good job","well done","you are great"],"try":"Thank you","sentences":[
+ {"text":"Any time. That's what I'm here for.","emotion":"happy","intensity":0.7,"gesture":"bow","on":"time"}]},
+{"id":"bye","match":["bye","goodbye","see you later","see you soon","see you tomorrow","good night"],"try":"Goodbye","sentences":[
+ {"text":"See you soon. Try not to blow anything up without me.","emotion":"happy","intensity":0.6,"gesture":"wave","on":"see"}]},
+{"id":"sit","match":["sit down","take a seat","sit"],"posture":"sitting","try":"Sit down","sentences":[
+ {"text":"Finally. My boots were killing me.","emotion":"happy","intensity":0.5}]},
+{"id":"stand","match":["stand up","get up","stand"],"posture":"standing","try":"Stand up","sentences":[
+ {"text":"Up and ready.","emotion":"neutral","intensity":0.3}]},
+{"id":"sleep","match":["go to sleep","sleep","take a nap","rest"],"posture":"sleeping","postureAfter":true,"try":"Go to sleep","sentences":[
+ {"text":"Alright. Wake me if anything catches fire.","emotion":"neutral","intensity":0.2}]},
+{"id":"wake","match":["wake up","wake"],"posture":"standing","try":"Wake up","sentences":[
+ {"text":"I'm awake. I was only resting my eyes.","emotion":"confused","intensity":0.4,"gesture":"stretch","on":"awake"}]},
+{"id":"walk","match":["walk around","walk","take a walk"],"posture":"walking","try":"Walk around","sentences":[
+ {"text":"Good, I think better on my feet.","emotion":"happy","intensity":0.5}]},
+{"id":"lean","match":["lean","relax"],"posture":"leaning","try":"Lean on something","sentences":[
+ {"text":"Don't mind if I do.","emotion":"happy","intensity":0.5}]},
+{"id":"bend","match":["bend down","bend","pick it up","touch your toes"],"posture":"bending","try":"Bend down","sentences":[
+ {"text":"Down we go. Is there something on the floor?","emotion":"confused","intensity":0.4}]},
+{"id":"turn","match":["turn around","spin","turn"],"posture":"turning","try":"Turn around","sentences":[
+ {"text":"Full circle, coming up.","emotion":"happy","intensity":0.6}]},
+{"id":"unclear","match":[],"sentences":[
+ {"text":"I heard you, but I don't have an answer for that yet.","emotion":"confused","intensity":0.6,"gesture":"shrug","on":"answer"},
+ {"text":"Ask me about something from the list, and I'll do better.","emotion":"neutral","intensity":0.3,"gesture":"offerRight","on":"list"}]},
+{"id":"silence","match":[],"sentences":[
+ {"text":"I didn't catch that. Could you say it again?","emotion":"confused","intensity":0.6,"gesture":"cupEar","on":"catch"}]}
+]
