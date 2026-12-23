@@ -74,7 +74,7 @@ async def drive(text="Hello Jinx.", persona="architect", cancel=False, history=(
         seen["prompt"], seen["persona"], seen["history"] = t, p, list(h)
         return "The export is slow because it loads every row. I would stream it in pages. Try that first."
 
-    async def fake_speak(sentence, base=""):
+    async def fake_speak(sentence, base="", voice=None):
         return None, 1.0, []
 
     ar.router.llm_reply, ar.router.speak = fake_llm, fake_speak
@@ -161,7 +161,7 @@ def test_stop_only_stops_the_current_reply():
     async def fake_llm(t, p, h=()):
         return "Beta one. Beta two. Beta three." if "second" in t else "Alpha one. Alpha two."
 
-    async def fake_speak(sentence, base=""):
+    async def fake_speak(sentence, base="", voice=None):
         return None, 1.0, []
 
     ar.router.llm_reply, ar.router.speak = fake_llm, fake_speak
@@ -211,7 +211,7 @@ def test_microphone_audio_is_transcribed_and_answered():
     async def fake_llm(t, p, h=()):
         return "Sure, opening the pod bay doors now."
 
-    async def fake_speak(sentence, base=""):
+    async def fake_speak(sentence, base="", voice=None):
         return None, 1.0, []
 
     ar.router.llm_reply, ar.router.speak = fake_llm, fake_speak
@@ -244,7 +244,7 @@ def test_greet_speaks_first_once_per_session():
     async def fake_llm(t, p, h=()):
         return "Hey, you're back."
 
-    async def fake_speak(sentence, base=""):
+    async def fake_speak(sentence, base="", voice=None):
         return None, 1.0, []
 
     ar.router.llm_reply, ar.router.speak = fake_llm, fake_speak
@@ -265,7 +265,7 @@ def test_greet_stays_quiet_when_the_user_spoke_first():
     async def fake_llm(t, p, h=()):
         return "Welcome aboard."
 
-    async def fake_speak(sentence, base=""):
+    async def fake_speak(sentence, base="", voice=None):
         return None, 1.0, []
 
     ar.router.llm_reply, ar.router.speak = fake_llm, fake_speak
@@ -293,3 +293,55 @@ def test_actions_for_words():
     assert ar.actions_for("please walk")[0] == ("posture", "walking")
     assert ("gesture", "wave") in ar.actions_for("wave at them")
     assert ar.actions_for("what is the capital of france") == []
+
+
+def test_use_voice_is_tolerant_and_normalised():
+    assert ar.router.use_voice("te_bright") == "te_bright"
+    assert ar.router.use_voice("  HI_WARM ") == "hi_warm"
+    assert ar.router.use_voice("") is None and ar.router.use_voice(None) is None
+    assert ar.router.use_voice("x" * 200) == "x" * 64                  # junk stays short
+
+
+def test_the_hello_voice_reaches_the_voice_service():
+    """hello carries the chosen voice; every speech request asks the voice service for it."""
+    msgs = [{"type": "hello", "voice": "hi_warm"}, {"type": "userText", "text": "Hi"}]
+    ws = FakeWS(msgs)
+    asked = []
+
+    async def fake_llm(t, p, h=()):
+        return "Namaste! One. Two."
+
+    async def fake_speak(sentence, base="", voice=None):
+        asked.append(voice)
+        return None, 1.0, []
+
+    ar.router.llm_reply, ar.router.speak = fake_llm, fake_speak
+
+    async def run():
+        await ar.avatar_ws(ws)
+        await asyncio.sleep(0.1)                    # let the answer tasks finish
+
+    asyncio.run(run())
+    assert asked and all(v == "hi_warm" for v in asked)
+
+
+def test_the_voice_command_switches_the_next_turns():
+    msgs = [{"type": "voice", "voice": "te_calm"}, {"type": "userText", "text": "Hi"}]
+    ws = FakeWS(msgs)
+    asked = []
+
+    async def fake_llm(t, p, h=()):
+        return "One. Two."
+
+    async def fake_speak(sentence, base="", voice=None):
+        asked.append(voice)
+        return None, 1.0, []
+
+    ar.router.llm_reply, ar.router.speak = fake_llm, fake_speak
+
+    async def run():
+        await ar.avatar_ws(ws)
+        await asyncio.sleep(0.1)
+
+    asyncio.run(run())
+    assert asked and all(v == "te_calm" for v in asked)

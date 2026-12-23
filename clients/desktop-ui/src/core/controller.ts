@@ -51,7 +51,7 @@ export class AvatarController {
     this.halt(); this.backend.send({ type: 'cancel', reason }); this.engine.relax(); this.engine.setEmotion('neutral', 0);
     this.patch({ emotion: 'neutral', messages: r ? this.view.messages.map(m => m.replyId === r ? { ...m, stopped: true } : m) : this.view.messages }); this.go('idle');
   }
-  setSettings(s: Partial<Settings>) { const n = { ...this.view.settings, ...s }; this.store.set('avatar.settings', JSON.stringify(n)); if (!n.keepHistory) this.store.remove(HISTORY); if (n.persona !== this.view.settings.persona) this.backend.send({ type: 'persona', persona: n.persona }); this.applySettings(n); this.patch({ settings: n }); }
+  setSettings(s: Partial<Settings>) { const n = { ...this.view.settings, ...s }; this.store.set('avatar.settings', JSON.stringify(n)); if (!n.keepHistory) this.store.remove(HISTORY); if (n.persona !== this.view.settings.persona) this.backend.send({ type: 'persona', persona: n.persona }); if (n.voiceId !== this.view.settings.voiceId) this.backend.send({ type: 'voice', voice: n.voiceId }); this.applySettings(n); this.patch({ settings: n }); }
   private applySettings(s: Settings) { this.engine.motion = MOTION[s.motion]; this.engine.emotionScale = s.emotion; this.player.setVolume(s.muted ? 0 : s.volume); }
   clearData() { if (this.busy) this.cancel('button'); this.store.remove(HISTORY); this.backend.send({ type: 'clearData' }); this.patch({ messages: [], caption: null, notice: { kind: 'info', text: 'Conversation deleted from this device.' } }); }
   dismiss() { this.patch({ notice: null }); }
@@ -61,7 +61,7 @@ export class AvatarController {
   private link(l: Link) { if (l !== 'online' && this.view.link === 'online' && this.busy) { this.halt(); this.go('idle'); } if (l === this.view.link) return; this.patch({ link: l, notice: l === 'offline' ? { kind: 'error', text: 'Connection to the assistant lost. Trying again.' } : l === 'online' && this.view.notice?.text.startsWith('Connection') ? null : this.view.notice }); }
   private handle(e: ServerEvent) {
     switch (e.type) {
-      case 'session': this.engine.setPosture(e.payload.posture); this.engine.setEmotion(e.payload.emotion, .4); this.patch({ brain: e.payload.brain }); this.backend.send({ type: 'persona', persona: this.view.settings.persona }); if (e.payload.conversation === 'idle' && !this.playing) this.go('idle'); break;
+      case 'session': this.engine.setPosture(e.payload.posture); this.engine.setEmotion(e.payload.emotion, .4); this.patch({ brain: e.payload.brain }); this.backend.send({ type: 'persona', persona: this.view.settings.persona }); this.backend.send({ type: 'voice', voice: this.view.settings.voiceId }); if (e.payload.conversation === 'idle' && !this.playing) this.go('idle'); break;
       case 'conversation': if (!(this.playing && e.payload.state !== 'listening')) this.go(e.payload.state); break;
       case 'transcript': if (!e.payload.final) { this.patch({ partial: e.payload.text }); break; } this.patch({ partial: '', messages: [...this.view.messages, { id: this.id++, who: 'you', text: e.payload.text, ...(e.payload.sample ? { sample: true } : {}) }] }); break;
       case 'emotion': this.engine.setEmotion(e.payload.emotion, e.payload.intensity); this.patch({ emotion: e.payload.emotion }); break;

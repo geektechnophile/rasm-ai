@@ -42,13 +42,14 @@ Every message is JSON: `{ "v": 1, "sessionId": "abc", "seq": 12, "ts": 176640000
 
 | type | fields |
 |---|---|
-| `hello` | `token, lastSeq`, optional `persona` (first message; check the token and the Origin header) |
+| `hello` | `token, lastSeq`, optional `persona`, optional `voice` (first message; check the token and the Origin header) |
 | `userText` | `text`. The UI already displays it — do **not** echo it back as `transcript` |
 | `userSpeechStart` | none |
 | `userSpeechEnd` | `durationMs`, optional `audio: {mime, base64}` (16 kHz mono s16le PCM). Transcribe `audio` and answer it; send the transcript back as `transcript` |
 | `cancel` | `reason`: voice, button, keyboard. Stop the model and speech; send nothing more for that reply |
 | `playback` | `replyId, index, phase`: started or finished |
 | `persona` | `persona`: jarvis, architect, skeptic, lateral, deadpool — who answers the next turns |
+| `voice` | `voice`: a voice catalog id (services/voice/voices.py) — who speaks the next turns. Unknown ids fall back to the default voice |
 | `clearData` | none |
 
 **Not decided:** who records the microphone. Today the browser only measures volume to show listening and detect pauses; it does not send audio. If your backend records the microphone itself, nothing is needed. If it expects audio from the UI, add a recorder in `src/platform/Microphone.ts` and pass it to `ctl.speechEnd(ms, audio)`.

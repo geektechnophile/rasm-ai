@@ -20,7 +20,7 @@ from common.config import config
 from common.errors import Fault
 from common.service import make_app
 
-from voice import prosody
+from voice import prosody, voices
 from voice.stt import WhisperSTT
 from voice.tts import KokoroTTS, chunk
 
@@ -104,16 +104,21 @@ def create_app(stt=None, tts=None, memory_url=None):
         return {"text": text, "energy": (await the_energy(pcm, text)).model_dump(),
                 "duration_ms": round(len(pcm) / 2 / SAMPLE_RATE * 1000)}
 
-    def speak_body(text):
-        pcm, sample_rate, timings = tts.speak(text)
-        return chunk(text, timings if tts.has_timings else None, pcm, sample_rate, tts.has_timings)
+    def speak_body(text, voice_id=None):
+        spec = voices.by_id(voice_id) if voice_id else None
+        if spec is None:                       # the configured default voice
+            pcm, sample_rate, timings = tts.speak(text)
+            has = bool(tts.has_timings)
+        else:
+            pcm, sample_rate, timings, has = voices.speak(spec, text, tts)
+        return chunk(text, timings if has else None, pcm, sample_rate, has)
 
     app = make_app("voice", health=lambda: {"listening": True})
 
     async def on_speak(body):
         if not body.get("text", "").strip():
             raise Fault("E_VALIDATION", "There is nothing to say.")
-        return await asyncio.to_thread(speak_body, body["text"])
+        return await asyncio.to_thread(speak_body, body["text"], body.get("voice"))
 
     async def on_transcribe(body):
         try:

@@ -612,6 +612,34 @@ Principles, decisions and constraints are versioned. A change adds a new version
 
 Talking over JARVIS for 0.25 s stops it. The default is a push-to-talk key. The wake word "Hey Jarvis" is optional and off at first.
 
+## 11.1b The voice catalog
+
+`services/voice/voices.py` is the catalog; the UI mirrors the ids in `core/protocol.ts` (`VOICES`), and both
+sides carry a test with the same id list so they cannot drift. Settings ▸ Sound ▸ Voice picks one; the UI sends
+`{type: "voice", voice}` (or `voice` in `hello`) and the avatar asks the voice service for it on every sentence.
+Unknown ids fall back to the configured default (`config/jarvis.yaml`, `models.tts.voice`).
+
+| id | Voice | Language | Engine and modulation |
+| :-- | :-- | :-- | :-- |
+| `en_male_michael` | Michael — classic | English | Kokoro `am_michael` |
+| `en_in_warm` / `en_in_bright` / `en_in_calm` | Indian English, three modulations | Indian English | Kokoro `hf_alpha` 0.92× / `hf_beta` 1.05× / `hf_alpha` 0.85× |
+| `hi_warm` / `hi_bright` / `hi_calm` | Hindi, three modulations | Hindi | Kokoro `hf_alpha` 0.95× / `hf_beta` 1.06× / `hf_alpha` 0.88× |
+| `te_warm` / `te_bright` / `te_calm` | Telugu, three modulations | Telugu | espeak-ng `te+f2` 52/152 · `te+f3` 62/172 · `te+f4` 46/138 (pitch/tempo) |
+
+Two engines cover the three languages:
+
+* **Kokoro** speaks American English and Hindi. The Indian English voices are Kokoro's two Hindi speakers
+  (`hf_alpha`, `hf_beta` — voices-v1.0.bin already carries them, nothing new to fetch) reading English text: the
+  accent lives in the voice model, the words stay English. Hindi replies come out in Devanagari when the user
+  speaks Hindi, which is what the Hindi voices are trained on.
+* **espeak-ng** speaks Telugu — Kokoro has no Telugu. The sound is synthetic (honest robotic Telugu with female
+  variants), which the docs and UI say out loud. Telugu replies should be Telugu script; espeak reads Latin
+  letters as English. The lips follow loudness, because espeak reports no sound timings.
+
+All phonemization and synthesis runs on one shared espeak instance loaded in place (`services/voice/espeak_nocopy.py`,
+see the troubleshooting note in section 16): each wrapper re-asserts its voice before use, so the Telugu
+synthesizer and the Hindi phonemizer never leak into each other.
+
 ## 11.2 Energy mirroring
 
 Code scores each spoken message from pace, pauses, pitch and time of day, compared with your own normal over the last 14 days (Appendix D, part 8). Fixed values are used until there are 20 samples.

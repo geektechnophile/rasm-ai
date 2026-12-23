@@ -15,6 +15,12 @@ export function SettingsDialog({ s, open, onClose }: { s: Session; open: boolean
     <Row label="Speak replies aloud">{tick('muted', true)}</Row>
     <Row label="Volume"><input type="range" min={0} max={1} step={.05} value={o.volume} onChange={e => set({ volume: +e.target.value })} /></Row>
     <Row label="Captions">{tick('captions')}</Row>
+    <Row label="Voice" hint="Who speaks the replies">{pick('voiceId', [
+      ['en_male_michael', 'Michael — classic'],
+      ['en_in_warm', 'Indian English — warm'], ['en_in_bright', 'Indian English — bright'], ['en_in_calm', 'Indian English — calm'],
+      ['hi_warm', 'Hindi — warm'], ['hi_bright', 'Hindi — bright'], ['hi_calm', 'Hindi — calm'],
+      ['te_warm', 'Telugu — warm'], ['te_bright', 'Telugu — bright'], ['te_calm', 'Telugu — calm'],
+    ])}</Row>
     <h3>Microphone</h3>
     <Row label="How to talk">{pick('mic', [['hold', 'Hold or tap the button'], ['handsfree', 'Hands-free']])}</Row>
     <Row label="Persona" hint="Who answers you">{pick('persona', [['jarvis', 'Jarvis — warm, quick-witted'], ['architect', 'Architect — precise, dry'], ['skeptic', 'Skeptic — careful, honest'], ['lateral', 'Lateral — playful, surprising'], ['deadpool', 'Deadpool — sarcastic (one-sentence cap)']])}</Row>
@@ -29,6 +35,6 @@ export function SettingsDialog({ s, open, onClose }: { s: Session; open: boolean
     <h3>Privacy</h3>
     <Row label="Remember this conversation" hint="Text only, stored on this device">{tick('keepHistory')}</Row>
     <div className="row"><span>Delete conversation</span>{sure ? <span className="confirm"><button className="danger" onClick={() => { s.ctl.clearData(); onClose(); }}>Delete</button><button onClick={() => setSure(false)}>Keep</button></span> : <button onClick={() => setSure(true)}>Delete</button>}</div>
-    <p className="credit">Connected to: {v.brain}. Voice: Cori Samuel, from Hi-Fi TTS (NVIDIA, CC BY 4.0), made with Piper.</p>
+    <p className="credit">Connected to: {v.brain}. Voices: Kokoro-82M (Apache 2.0) and espeak-ng (GPL-3.0). Demo voice: Cori Samuel, from Hi-Fi TTS (NVIDIA, CC BY 4.0), made with Piper.</p>
   </div></dialog>;
 }

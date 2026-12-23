@@ -253,11 +253,12 @@ class FakeSTT:
 class FakeTTS:
     """Sound without a model: one second of a quiet tone, and phoneme timings when asked."""
     def __init__(self, has_timings=True):
-        self.has_timings, self.said = has_timings, []
+        self.has_timings, self.said, self.calls = has_timings, [], []
 
-    def speak(self, text):
+    def speak(self, text, **kw):
         import numpy as np
         self.said.append(text)
+        self.calls.append((text, kw))
         if text == "boom":
             raise RuntimeError("the fake blew up")
         seconds = max(0.2, min(2.0, len(text) / 40))

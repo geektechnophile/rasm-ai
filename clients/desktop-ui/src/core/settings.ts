@@ -1,11 +1,12 @@
-import type { Persona } from './protocol';
-import { PERSONAS } from './protocol';
+import type { Persona, Voice } from './protocol';
+import { PERSONAS, VOICES } from './protocol';
 export interface Settings {
   volume: number; muted: boolean; captions: boolean; motion: 'full' | 'calm' | 'reduced'; emotion: number;
   quality: 'auto' | 'high' | 'medium' | 'low'; mic: 'hold' | 'handsfree'; sleepMinutes: number; framing: 'auto' | 'face' | 'half' | 'full'; cameraMoves: boolean; keepHistory: boolean;
   persona: Persona;
+  voiceId: Voice;
 }
-export const DEFAULTS: Settings = { volume: .9, muted: false, captions: true, motion: 'full', emotion: 1, quality: 'auto', mic: 'hold', sleepMinutes: 5, framing: 'auto', cameraMoves: true, keepHistory: true, persona: 'jarvis' };
+export const DEFAULTS: Settings = { volume: .9, muted: false, captions: true, motion: 'full', emotion: 1, quality: 'auto', mic: 'hold', sleepMinutes: 5, framing: 'auto', cameraMoves: true, keepHistory: true, persona: 'jarvis', voiceId: 'en_male_michael' };
 export const MOTION: Record<Settings['motion'], number> = { full: 1, calm: .55, reduced: .15 };
 /** Stored data can be old or edited by hand, so every field is checked. */
 export function readSettings(raw: string | null, reducedMotion: boolean): Settings {
@@ -19,6 +20,7 @@ export function readSettings(raw: string | null, reducedMotion: boolean): Settin
     if (['hold', 'handsfree'].includes(o.mic as string)) d.mic = o.mic as Settings['mic'];
     if (['auto', 'face', 'half', 'full'].includes(o.framing as string)) d.framing = o.framing as Settings['framing'];
     if ((PERSONAS as readonly string[]).includes(o.persona as string)) d.persona = o.persona as Persona;
+    if ((VOICES as readonly string[]).includes(o.voiceId as string)) d.voiceId = o.voiceId as Voice;
   } catch { /* corrupted: keep defaults */ }
   return d;
 }

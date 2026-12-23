@@ -12,7 +12,7 @@ sentence into sound plus lip timings (served back as a wav at /audio/<id>.wav), 
 POST /v1/voice/transcribe turns recorded microphone audio into the user's words.
 Nothing here calls the internet.
 
-UI to backend: hello, userText, userSpeechStart, userSpeechEnd, cancel, playback, clearData.
+UI to backend: hello, userText, userSpeechStart, userSpeechEnd, cancel, playback, persona, voice, clearData.
 Brain to backend: POST /internal/v1/avatar/event (mood/persona/intensity) -> emotion events.
 Run: python services/avatar_router.py           (or in the JARVIS compose stack)
 """
@@ -158,6 +158,7 @@ class Session:
         self.history: list = []            # the running conversation, for the model
         self.greeted = False               # one hello per session, spoken first
         self.voice_note = False            # one "captions only" notice per session
+        self.voice = None                  # a voice catalog id (voice/voices.py), or the default
         host = getattr(ws, "headers", {}).get("host") or f"127.0.0.1:{PORT}"
         self.base = f"http://{host}"
 
@@ -193,6 +194,15 @@ class Router:
             self.mood = self.mood.model_copy(update={"persona": name})
         return self.mood.persona
 
+    def use_voice(self, name: str):
+        """The voice that speaks this session's turns (settings in the UI).
+
+        Any short id is accepted — the voice service owns the catalog and falls back to the
+        configured default for ids it does not know.
+        """
+        name = (name or "").strip().lower()
+        return name[:64] or None
+
     async def llm_reply(self, text: str, persona: str, history=()) -> str:
         """One local model call per turn — dynamic behavior, no canned lines."""
         system = PERSONA_LINE.get(persona, PERSONA_LINE["architect"]) + COMPANION
@@ -203,10 +213,10 @@ class Router:
         r.raise_for_status()
         return (r.json().get("text") or "").strip() or "Say that again?"
 
-    async def speak(self, sentence: str, base: str = ""):
+    async def speak(self, sentence: str, base: str = "", voice=None):
         """Real audio + lip timings from the local voice service; captions only otherwise."""
         try:
-            r = await self.http.post(f"{VOICE}/v1/voice/speak", json={"text": sentence})
+            r = await self.http.post(f"{VOICE}/v1/voice/speak", json={"text": sentence, "voice": voice})
             if r.status_code == 200 and "json" in r.headers.get("content-type", ""):
                 wav, dur, vis = parse_speech_chunk(r.json(), base)
                 if wav:
@@ -224,7 +234,7 @@ class Router:
                 break
             if self.mood.persona == "deadpool":
                 part = one_sentence(part)          # the cap, in code
-            url, dur, vis = await self.speak(part, s.base)
+            url, dur, vis = await self.speak(part, s.base, s.voice)
             if url is None and not s.voice_note:    # say once that the lips are waiting for the voice
                 s.voice_note = True
                 await s.send("error", {"code": "E_VOICE",
@@ -317,6 +327,8 @@ async def avatar_ws(ws: WebSocket):
             if kind == "hello":
                 if isinstance(m.get("persona"), str):
                     router.use_persona(m["persona"])
+                if isinstance(m.get("voice"), str):
+                    s.voice = router.use_voice(m["voice"])
                 await s.send("session", {"conversation": "idle", "posture": "standing",
                                          "emotion": "neutral", "brain": "local"})
                 asyncio.create_task(router.greet(s))
@@ -328,6 +340,8 @@ async def avatar_ws(ws: WebSocket):
                     asyncio.create_task(router.answer(s, text))
             elif kind == "persona":
                 router.use_persona(str(m.get("persona", "")))
+            elif kind == "voice":
+                s.voice = router.use_voice(str(m.get("voice", "")))
             elif kind == "userSpeechStart":
                 await s.send("conversation", {"state": "listening"})
             elif kind == "userSpeechEnd":
