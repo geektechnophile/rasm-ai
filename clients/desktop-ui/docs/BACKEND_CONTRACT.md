@@ -16,7 +16,7 @@ Every message is JSON: `{ "v": 1, "sessionId": "abc", "seq": 12, "ts": 176640000
 |---|---|---|
 | `session` | `conversation, posture, emotion, brain` | first message after connecting or reconnecting |
 | `conversation` | `state`: idle, listening, thinking, speaking | state changes. The UI sets speaking and idle itself from audio playback |
-| `transcript` | `text, final` | speech recognition result |
+| `transcript` | `text, final` | speech recognition result (`userText` is shown by the UI itself — transcript is for voice and captions) |
 | `speech` | see below | one per sentence, as soon as it is ready |
 | `replyEnd` | `replyId, cancelled` | after the last sentence |
 | `emotion`, `gesture`, `posture` | `{emotion, intensity}`, `{name}`, `{posture}` | optional, outside a reply |
@@ -42,12 +42,13 @@ Every message is JSON: `{ "v": 1, "sessionId": "abc", "seq": 12, "ts": 176640000
 
 | type | fields |
 |---|---|
-| `hello` | `token, lastSeq` (first message; check the token and the Origin header) |
-| `userText` | `text` |
+| `hello` | `token, lastSeq`, optional `persona` (first message; check the token and the Origin header) |
+| `userText` | `text`. The UI already displays it — do **not** echo it back as `transcript` |
 | `userSpeechStart` | none |
-| `userSpeechEnd` | `durationMs`, optional `audio: {mime, base64}` |
+| `userSpeechEnd` | `durationMs`, optional `audio: {mime, base64}` (16 kHz mono s16le PCM). Transcribe `audio` and answer it; send the transcript back as `transcript` |
 | `cancel` | `reason`: voice, button, keyboard. Stop the model and speech; send nothing more for that reply |
 | `playback` | `replyId, index, phase`: started or finished |
+| `persona` | `persona`: jarvis, architect, skeptic, lateral, deadpool — who answers the next turns |
 | `clearData` | none |
 
 **Not decided:** who records the microphone. Today the browser only measures volume to show listening and detect pauses; it does not send audio. If your backend records the microphone itself, nothing is needed. If it expects audio from the UI, add a recorder in `src/platform/Microphone.ts` and pass it to `ctl.speechEnd(ms, audio)`.

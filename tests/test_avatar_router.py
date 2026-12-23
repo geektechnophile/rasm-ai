@@ -67,6 +67,7 @@ async def drive(text="Hello Jinx.", persona="architect", cancel=False, history=(
         return None, 1.0, []
 
     ar.router.llm_reply, ar.router.speak = fake_llm, fake_speak
+    ar.router.use_persona(persona)
     await ar.router.answer(s, text)
     ar.router.sessions.discard(s)
     return ws.sent, s, seen
@@ -91,6 +92,27 @@ def test_user_text_becomes_dynamic_speech_sentences():
     assert speech[0]["payload"]["audioUrl"] is None                      # captions when the voice is quiet
     assert sent[-2]["type"] == "replyEnd" and sent[-1]["payload"]["state"] == "idle"
     assert "Hello Jinx." in seen["prompt"]                               # the model saw the words
+
+
+def test_user_text_is_not_echoed_as_a_transcript():
+    """The UI already shows what the user typed — echoing it paints the bubble twice."""
+    sent, s, seen = asyncio.run(drive())
+    assert [m for m in sent if m["type"] == "transcript"] == []
+
+
+def test_faces_follow_the_words():
+    assert ar.emotion_for("Haha, that is so funny!") == "laughing"
+    assert ar.emotion_for("I am sorry, we lost the file.") == "sad"
+    assert ar.emotion_for("Amazing! This is brilliant!") == "excited"
+    assert ar.emotion_for("Plain answer.") == "neutral"
+
+
+def test_persona_switches_the_model_prompt():
+    assert ar.router.use_persona("deadpool") == "deadpool"
+    assert ar.router.use_persona("not-a-persona") == "deadpool"        # unknown keeps the current one
+    sent, s, seen = asyncio.run(drive(persona="deadpool"))
+    assert seen["persona"] == "deadpool"
+    ar.router.use_persona("architect")
 
 
 def test_history_reaches_the_model_and_grows():
@@ -167,10 +189,22 @@ def test_microphone_audio_is_transcribed_and_answered():
     assert "speech" in kinds and "replyEnd" in kinds
 
 
+def test_the_voice_service_chunk_parses_into_wav_and_visemes():
+    from voice.demo import DemoTTS
+    from voice.tts import chunk
+    sound, rate, tim = DemoTTS().speak("Hello there friends")
+    wav, dur, vis = ar.parse_speech_chunk(chunk("Hello there friends", tim, sound, rate, True), "http://x:1")
+    assert wav[:4] == b"RIFF" and wav[8:12] == b"WAVE"
+    assert dur > 0.3 and vis
+    assert vis[0][0] in ar.SHAPE_VISEME.values()
+    assert all(a < b < 30 for v in vis for a, b in [(v[1], v[2])])      # seconds, ordered
+
+
 def test_greet_speaks_first_once_per_session():
     ws = FakeWS()
     s = ar.Session(ws, "g")
     ar.router.sessions.add(s)
+    ar.router.last_greet = 0.0
 
     async def fake_llm(t, p, h=()):
         return "Hey, you're back."
@@ -183,6 +217,27 @@ def test_greet_speaks_first_once_per_session():
     asyncio.run(ar.router.greet(s))
     ar.router.sessions.discard(s)
     assert [m["type"] for m in ws.sent].count("speech") == 1
+    ar.router.last_greet = 0.0
+
+
+def test_greet_stays_quiet_when_the_user_spoke_first():
+    ws = FakeWS()
+    s = ar.Session(ws, "g2")
+    s.history = [{"role": "user", "content": "hello?"}]                  # they are already talking
+    ar.router.sessions.add(s)
+    ar.router.last_greet = 0.0
+
+    async def fake_llm(t, p, h=()):
+        return "Welcome aboard."
+
+    async def fake_speak(sentence, base=""):
+        return None, 1.0, []
+
+    ar.router.llm_reply, ar.router.speak = fake_llm, fake_speak
+    asyncio.run(ar.router.greet(s))
+    ar.router.sessions.discard(s)
+    assert [m["type"] for m in ws.sent].count("speech") == 0
+    ar.router.last_greet = 0.0
 
 
 def test_mood_bridge_broadcasts_emotion():

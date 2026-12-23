@@ -38,6 +38,7 @@ export class HardcodedBackend implements AvatarBackend {
       case 'userSpeechEnd': { this.stop(); this.emit({ type: 'conversation', payload: { state: 'thinking' } }); if (c.durationMs < 350) { this.answer(''); break; } const t = HEARD[this.heard++ % HEARD.length]!; this.later(350, () => { this.emit({ type: 'transcript', payload: { text: t, final: true, sample: true } }); this.answer(t); }); break; }
       case 'cancel': { this.stop(); const id = `r${this.n}`; this.emit({ type: 'replyEnd', payload: { replyId: id, cancelled: true } }); break; }
       case 'playback': if (c.phase === 'finished' && this.after?.id === c.replyId && c.index === this.after.last) { this.setPosture(this.after.posture); this.after = null; } break;
+      case 'persona': break;                 // the demo has one personality of its own
       case 'clearData': this.stop(); this.heard = 0; break;
     }
   }

@@ -17,6 +17,7 @@ export function SettingsDialog({ s, open, onClose }: { s: Session; open: boolean
     <Row label="Captions">{tick('captions')}</Row>
     <h3>Microphone</h3>
     <Row label="How to talk">{pick('mic', [['hold', 'Hold or tap the button'], ['handsfree', 'Hands-free']])}</Row>
+    <Row label="Persona" hint="Who answers you">{pick('persona', [['jarvis', 'Jarvis — warm, quick-witted'], ['architect', 'Architect — precise, dry'], ['skeptic', 'Skeptic — careful, honest'], ['lateral', 'Lateral — playful, surprising'], ['deadpool', 'Deadpool — sarcastic (one-sentence cap)']])}</Row>
     <h3>Movement</h3>
     <Row label="Motion">{pick('motion', [['full', 'Full'], ['calm', 'Calm'], ['reduced', 'Reduced']])}</Row>
     <Row label="Expression strength"><input type="range" min={0} max={1.3} step={.05} value={o.emotion} onChange={e => set({ emotion: +e.target.value })} /></Row>

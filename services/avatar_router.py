@@ -43,7 +43,9 @@ MOOD_EMOTION = {"calm": "neutral", "idle": "neutral", "speaking": "neutral", "th
                 "walking": "neutral", "listening": "neutral", "excited": "excited", "happy": "happy",
                 "joy": "laughing", "laughing": "laughing", "angry": "angry", "furious": "angry",
                 "sleeping": "sad", "tired": "sad", "sad": "sad"}
-PERSONA_LINE = {"architect": "You are Jinx, the architect persona: precise, dry, constructive.",
+PERSONA_LINE = {"jarvis": "You are JARVIS, a brilliant, warm, quick-witted assistant in the classic tradition: "
+                          "helpful, lightly humorous, always on the user's side.",
+                "architect": "You are Jinx, the architect persona: precise, dry, constructive.",
                 "skeptic": "You are Jinx, the skeptic persona: careful, questioning, honest.",
                 "lateral": "You are Jinx, the lateral persona: playful, associative, surprising.",
                 "deadpool": "You are Jinx, the deadpool persona: sarcastic and funny, but still helpful."}
@@ -53,6 +55,25 @@ COMPANION = (" Jinx is an autonomous companion who remembers this conversation a
 # The mouth shapes of voice.lip -> the visemes of the UI contract.
 SHAPE_VISEME = {"rest": "sil", "closed": "MBP", "teeth": "FV", "tongue": "TH",
                 "wide": "EE", "open": "AA", "round": "OH", "relaxed": "EH"}
+
+# How the words sound -> the face. Counted per sentence, so expressions move while she talks.
+EMO_WORDS = {"laughing": ("haha", "lol", "lmao", "funny", "joke"),
+             "sad": ("sorry", "sad", "unfortunately", "afraid", "lost", "failed", "wrong", "mistake"),
+             "angry": ("angry", "furious", "unacceptable", "hate", "broken", "never again"),
+             "confused": ("hmm", "maybe", "perhaps", "unclear", "depends", "unsure", "wonder"),
+             "excited": ("amazing", "awesome", "great", "excited", "wow", "perfect", "brilliant",
+                         "wonderful", "congrat", "let's go"),
+             "happy": ("glad", "happy", "love", "nice", "good", "welcome", "please", "thanks", "sure")}
+
+
+def emotion_for(text: str, default: str = "neutral") -> str:
+    low = (text or "").lower()
+    best, hits = default, 0
+    for emo, words in EMO_WORDS.items():
+        n = sum(low.count(w) for w in words)
+        if n > hits:
+            best, hits = emo, n
+    return best
 
 # Body orders the avatar obeys while it answers: (what the user said, what the body does).
 ACTIONS = [
@@ -109,6 +130,19 @@ def lips_to_visemes(lips):
     return out
 
 
+def parse_speech_chunk(data: dict, base: str):
+    """A voice-service tts chunk -> (wav bytes, duration s, contract visemes), or (None, 0, [])."""
+    try:
+        pcm = base64.b64decode(data.get("audio") or "")
+        if not pcm:
+            return None, 0.0, []
+        rate = int(data.get("sample_rate") or 24000)
+        dur = float(data.get("audio_ms") or len(pcm) / 2 / rate) / 1000.0
+        return wav_bytes(pcm, rate), dur, lips_to_visemes(data.get("lips"))
+    except Exception:
+        return None, 0.0, []
+
+
 class MoodIn(BaseModel):
     """What the brain pushes after every face change."""
     mood: str = "calm"
@@ -123,6 +157,7 @@ class Session:
         self.cancelled: set[str] = set()
         self.history: list = []            # the running conversation, for the model
         self.greeted = False               # one hello per session, spoken first
+        self.voice_note = False            # one "captions only" notice per session
         host = getattr(ws, "headers", {}).get("host") or f"127.0.0.1:{PORT}"
         self.base = f"http://{host}"
 
@@ -139,6 +174,7 @@ class Router:
         self.mood = MoodIn()
         self.audio: dict[str, bytes] = {}
         self.http = httpx.AsyncClient(timeout=30)
+        self.last_greet = 0.0              # reconnects must not say hello twice in a row
 
     async def broadcast(self, kind, payload):
         for s in list(self.sessions):
@@ -149,6 +185,13 @@ class Router:
 
     def emotion(self) -> str:
         return MOOD_EMOTION.get(self.mood.mood.strip().lower(), "neutral")
+
+    def use_persona(self, name: str) -> str:
+        """The persona the model answers as (settings in the UI, or the brain's mood push)."""
+        name = (name or "").strip().lower()
+        if name in PERSONA_LINE:
+            self.mood = self.mood.model_copy(update={"persona": name})
+        return self.mood.persona
 
     async def llm_reply(self, text: str, persona: str, history=()) -> str:
         """One local model call per turn — dynamic behavior, no canned lines."""
@@ -165,29 +208,32 @@ class Router:
         try:
             r = await self.http.post(f"{VOICE}/v1/voice/speak", json={"text": sentence})
             if r.status_code == 200 and "json" in r.headers.get("content-type", ""):
-                data = r.json()
-                pcm = base64.b64decode(data.get("audio") or "")
-                if pcm:
-                    rate = int(data.get("sample_rate") or 24000)
+                wav, dur, vis = parse_speech_chunk(r.json(), base)
+                if wav:
                     aid = uuid.uuid4().hex
-                    self.audio[aid] = wav_bytes(pcm, rate)
-                    dur = float(data.get("audio_ms") or len(pcm) / 2 / rate) / 1000.0
-                    return f"{base or f'http://127.0.0.1:{PORT}'}/audio/{aid}.wav", dur, lips_to_visemes(data.get("lips"))
+                    self.audio[aid] = wav
+                    return f"{base or f'http://127.0.0.1:{PORT}'}/audio/{aid}.wav", dur, vis
         except Exception:
             pass
         return None, max(0.6, len(sentence) * 0.055), []
 
     async def _emit(self, s: Session, rid: str, reply: str):
-        emotion = self.emotion() if self.emotion() in EMOTIONS else "neutral"
+        base_emotion = self.emotion() if self.emotion() in EMOTIONS else "neutral"
         for i, part in enumerate(sentences(reply)):
             if rid in s.cancelled or "__all__" in s.cancelled:
                 break
             if self.mood.persona == "deadpool":
                 part = one_sentence(part)          # the cap, in code
             url, dur, vis = await self.speak(part, s.base)
+            if url is None and not s.voice_note:    # say once that the lips are waiting for the voice
+                s.voice_note = True
+                await s.send("error", {"code": "E_VOICE",
+                                       "message": "The voice is not available right now — captions only.",
+                                       "recoverable": True})
             await s.send("speech", {"replyId": rid, "index": i, "text": part, "audioUrl": url,
                                     "duration": round(dur, 2), "visemes": vis, "words": [],
-                                    "emotion": emotion, "intensity": self.mood.intensity})
+                                    "emotion": emotion_for(part, base_emotion),
+                                    "intensity": self.mood.intensity})
         s.cancelled.discard(rid)
         await s.send("replyEnd", {"replyId": rid, "cancelled": False})
         await s.send("conversation", {"state": "idle"})
@@ -231,10 +277,12 @@ class Router:
         await self.answer(s, text)
 
     async def greet(self, s: Session):
-        """The autonomous companion says hello first — once per session, from the model."""
-        if s.greeted:
+        """The autonomous companion says hello first — once per session, never over the user."""
+        now = time.time()
+        if s.greeted or now - self.last_greet < 240:      # a reconnect must not greet twice
             return
         s.greeted = True
+        self.last_greet = now
         past = s.history[-2:] if s.history else []
         hint = ("They are back; pick up the thread of the history if there is one." if past
                 else "They just opened the app.")
@@ -242,6 +290,8 @@ class Router:
             reply = await self.llm_reply(f"{hint} Greet them warmly in one short sentence.",
                                         self.mood.persona, s.history)
         except Exception:
+            return
+        if s.history:                                     # they started talking first: stay quiet
             return
         await self._emit(s, "r" + uuid.uuid4().hex[:8], reply)
 
@@ -265,14 +315,18 @@ async def avatar_ws(ws: WebSocket):
                 continue
             kind = m.get("type")
             if kind == "hello":
+                if isinstance(m.get("persona"), str):
+                    router.use_persona(m["persona"])
                 await s.send("session", {"conversation": "idle", "posture": "standing",
                                          "emotion": "neutral", "brain": "local"})
                 asyncio.create_task(router.greet(s))
             elif kind == "userText":
+                # no transcript echo: the UI already shows what the user typed (voice gets one)
                 text = str(m.get("text", ""))[:2000]
                 if text.strip():
-                    await s.send("transcript", {"text": text, "final": True})
                     asyncio.create_task(router.answer(s, text))
+            elif kind == "persona":
+                router.use_persona(str(m.get("persona", "")))
             elif kind == "userSpeechStart":
                 await s.send("conversation", {"state": "listening"})
             elif kind == "userSpeechEnd":
