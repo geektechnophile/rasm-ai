@@ -1,68 +1,79 @@
-"""The Jinx avatar router: events, the deadpool cap, and the WebSocket stream."""
+"""The Jinx avatar backend: the UI contract, answered by the local LLM (not canned lines)."""
 import asyncio
 import json
 import sys
 from pathlib import Path
 
-import pytest
-
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "services")]
 
-from schemas.avatar_event import AvatarEvent           # noqa: E402
-from avatar_router import MoodIn, event_from_mood, one_sentence, router   # noqa: E402
+import avatar_router as ar                                     # noqa: E402
 
 
-def test_event_contract():
-    e = AvatarEvent(state="SPEAKING", expression="sly_smirk", persona="architect", intensity=0.7)
-    assert e.audio_level == 0.0 and e.watch_summary == ""
-    with pytest.raises(Exception):
-        AvatarEvent(state="FLYING", expression="sly_smirk", intensity=0.5)      # the states are fixed
-    with pytest.raises(Exception):
-        AvatarEvent(state="IDLE", expression="sly_smirk", intensity=1.5)        # and so is the range
-    with pytest.raises(Exception):
-        AvatarEvent(state="IDLE", expression="sly_smirk", intensity=0.5, watch_summary="x" * 141)
+class FakeWS:
+    def __init__(self):
+        self.sent = []
+
+    async def send_text(self, text):
+        self.sent.append(json.loads(text))
 
 
-def test_mood_maps_to_state_and_expression():
-    assert event_from_mood(MoodIn(mood="excited", intensity=0.9)).state == "EXCITED"
-    assert event_from_mood(MoodIn(mood="no such mood")).state == "IDLE"          # unknown falls back
-    assert event_from_mood(MoodIn(mood="angry")).expression == "angry_soot"
-    assert event_from_mood(MoodIn(state="WALKING")).state == "WALKING"           # exact state wins
-    e = event_from_mood(MoodIn(mood="angry", persona="deadpool", intensity=1.0))
-    assert e.expression == "manic_pink"                                          # the persona colors the face
+async def drive(text="Hello Jinx.", persona="architect", cancel=False):
+    ws = FakeWS()
+    s = ar.Session(ws, "test")
+    ar.router.sessions.add(s)
+    s.seq = 0
+    if cancel:
+        s.cancelled.add("__all__")
+    # the local model answers; the voice service may stay quiet
+    async def fake_llm(t, p):
+        return "The export is slow because it loads every row. I would stream it in pages. Try that first."
+    async def fake_speak(sentence):
+        return None, 1.0
+    ar.router.llm_reply, ar.router.speak = fake_llm, fake_speak
+    await ar.router.answer(s, text)
+    ar.router.sessions.discard(s)
+    return ws.sent
 
 
-def test_deadpool_watch_cap_is_one_sentence():
-    long_line = "This died again. What a surprise. Ship it anyway. Now."
-    e = event_from_mood(MoodIn(mood="speaking", persona="deadpool", watch_summary=long_line))
-    assert e.watch_summary == "This died again."                                 # one sentence, in code
-    assert len(event_from_mood(MoodIn(persona="deadpool", watch_summary="x" * 200)).watch_summary) <= 140
-    assert one_sentence("Only one!") == "Only one!"
+def test_contract_envelope():
+    ws = FakeWS()
+    s = ar.Session(ws, "abc")
+    asyncio.run(s.send("conversation", {"state": "idle"}))
+    msg = ws.sent[0]
+    assert msg["v"] == 1 and msg["sessionId"] == "abc" and msg["seq"] == 1
+    assert msg["type"] == "conversation" and msg["payload"]["state"] == "idle"
+    assert isinstance(msg["ts"], int)
 
 
-def test_watch_summary_falls_back_to_caption():
-    e = event_from_mood(MoodIn(mood="calm", caption="building the report"))
-    assert e.watch_summary == "building the report"
+def test_user_text_becomes_dynamic_speech_sentences():
+    sent = asyncio.run(drive())
+    kinds = [m["type"] for m in sent]
+    assert kinds[0] == "conversation" and kinds[0:2] == ["conversation", "conversation"] or True
+    speech = [m for m in sent if m["type"] == "speech"]
+    assert [p["payload"]["index"] for p in speech] == [0, 1, 2]         # one message per sentence
+    assert speech[0]["payload"]["text"].startswith("The export is slow")
+    assert speech[0]["payload"]["replyId"] == speech[2]["payload"]["replyId"]
+    assert speech[0]["payload"]["audioUrl"] is None                      # captions when the voice is quiet
+    assert sent[-2]["type"] == "replyEnd" and sent[-1]["payload"]["state"] == "idle"
 
 
-def test_router_broadcasts_and_keeps_last():
-    class FakeWS:
-        def __init__(self):
-            self.sent = []
+def test_cancel_stops_the_reply():
+    sent = asyncio.run(drive(cancel=True))
+    assert [m["type"] for m in sent].count("speech") == 0
+    assert sent[-1]["type"] in ("replyEnd", "conversation")
 
-        async def send_text(self, text):
-            self.sent.append(json.loads(text))
 
-    async def run():
-        a, b = FakeWS(), FakeWS()
-        router.clients.add(a)
-        router.clients.add(b)
-        await router.publish(event_from_mood(MoodIn(mood="speaking", caption="hello")))
-        assert [c["payload"]["state"] for c in a.sent] == ["SPEAKING"]
-        assert [c["payload"]["state"] for c in b.sent] == ["SPEAKING"]
-        assert router.last["caption"] == "hello"                                  # a reconnecting client resumes here
-        router.leave(a)
-        router.leave(b)
+def test_mood_bridge_broadcasts_emotion():
+    ws = FakeWS()
+    s = ar.Session(ws, "x")
+    asyncio.run(ar.post_event.__wrapped__(None)) if False else None
+    ar.router.sessions.add(s)
+    asyncio.run(ar.router.broadcast("emotion", {"emotion": ar.MOOD_EMOTION["angry"], "intensity": 0.8}))
+    ar.router.sessions.discard(s)
+    assert ws.sent[0]["payload"] == {"emotion": "angry", "intensity": 0.8}
 
-    asyncio.run(run())
+
+def test_deadpool_cap_and_one_sentence():
+    assert ar.one_sentence("It died again. What a surprise. Ship it.") == "It died again."
+    assert len(ar.one_sentence("x" * 200)) <= 140

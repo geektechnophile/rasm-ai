@@ -1,21 +1,13 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta http-equiv="Content-Security-Policy"
-          content="default-src 'self' app://jarvis; connect-src 'self' ws://127.0.0.1:8400 http://127.0.0.1:8400; style-src 'self' 'unsafe-inline'; img-src 'self' data:" />
-    <link rel="icon" href="data:," />
-    <title>JARVIS</title>
-  </head>
-  <body>
-    <div id="root">
-      <div style="display:flex;align-items:center;justify-content:center;height:100vh;background:#0b0e14;color:#7dd3fc;font-family:sans-serif;flex-direction:column;gap:12px">
-        <div style="font-size:40px">◉ ◉</div>
-        <div>Starting JARVIS…</div>
-      </div>
-    </div>
-    <noscript><p style="color:#eee;background:#0b0e14;padding:20px">JARVIS needs JavaScript. Enable it and reload.</p></noscript>
-    <script type="module" src="/src/main.jsx"></script>
-  </body>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#141a26">
+<title>Assistant</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+</head>
+<body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body>
 </html>

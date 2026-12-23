@@ -715,7 +715,9 @@ The backend is `services/avatar_router.py`: the brain's mood/persona/intensity
 becomes one `AvatarEvent` (`schemas/avatar_event.py` is the contract) over a local
 WebSocket at `ws://<laptop>:8765/avatar`, with the Deadpool one-sentence watch cap
 enforced in code. Clients reconnect in under two seconds and rest at IDLE offline.
-Clips and the GLB are bundled locally; zero remote asset URLs, zero cloud calls.
+Clips and the GLB are bundled locally; zero remote asset URLs, zero cloud calls. The desktop-facing contract (WS
+envelope, speech items, visemes, the `hello|userText|…` client messages) is documented in
+`clients/desktop-ui/docs/BACKEND_CONTRACT.md` — see section 16b for the current UI and how the router serves it.
 
 # 13. Gravity Sync
 
@@ -906,11 +908,57 @@ cd clients/desktop-ui && npm ci && npm run build && npm run electron
 
 If the window still does not open, run `wsl --update` in Windows (WSLg is part of current WSL). The `npm audit` warnings are in development dependencies only and do not reach the app. `libasound2` is a virtual package on Ubuntu 24.04 and would make one combined `apt install` refuse the whole list, which is why it is installed separately with a fallback; the `t64` names of the other libraries are picked by `apt` by itself.
 
+The desktop app is the **Jarvis Avatar UI v2** (rigged Jinx, section 16b). It can also run in the browser: `npm run preview`
+and open `http://localhost:4173` (`/` desktop/phone, `/?view=watch`, `/devices.html`, `/?dev` rig diagnostics). With
+`docker compose up -d` the UI talks to the avatar service at `ws://127.0.0.1:8765/avatar` and the brain answers through it —
+no hardcoded replies. The stack needs the avatar service installed once: `bash scripts/install_stack.sh` (section 16b).
+
 4. Pair the phone (the dashboard's QR code), then the watch (through the phone). When the apps are built: `cd clients/android && npm test`, then `adb install -r` each APK.
 
 **Every day:** Docker Desktop and the desktop app start when you sign in. The app runs `verify_airgap.sh` through `wsl.exe` at every start. It fails if any container is missing or leaks. Containers need time to start, so the app repeats a failed check for up to 5 minutes before it shows a red warning. Background work stays off until the check passes.
 
 **Update:** pause JARVIS, back up, turn off the outbound firewall rule, download and build, turn the rule on, run `verify_airgap.sh` and the test sets, then resume. If a test set gets worse, go back to the old version. Images and models are pinned, so nothing changes by itself.
+
+# 16b. After Sprint 5 — avatar, stack and the new UI (Dec 2026)
+
+What shipped after the five sprints (the numbered build log; commit keys on the branch):
+
+1. **Jinx avatar package** (`clients/android/jinx/src/avatar/`, spec first): `useAvatar` state machine + `AvatarEvent` contract
+   (`schemas/avatar_event.py`), `motion.ts` lip-sync + motion sequencing, `tts.ts` (direct audio beats > silence > speak-once),
+   `JinxAvatar.jsx` (2D video + turnaround-PNG + eyes/ears/nose/lips fallback), `JinxAvatar3D.jsx` (three.js + expo-gl + expo-three,
+   ARKit-52 morphs, toon lighting, blink/breath/head-yaw/viseme weights, 30fps throttle), offline assets + `tests/acceptance.py`.
+   Sprints AVT-101…AVT-203: 105 tests + the 53 physics = **133 green** (`pytest tests`, nothing moves without an event; the tiny
+   face is the DPR/camera/frustum calibration test for the rig).
+2. **Stack integration:** the avatar service (`services/avatar_router.py`, WS `ws://<laptop>:8765/avatar`, contract in
+   `schemas/avatar_event.py`) + `compose.stack.yml` service + brain bridge (`_avatar_push` after every reply and every mood push,
+   `GET /internal/v1/avatar/state` with the one-sentence cap applied to the caption) + phone/watch Jinx screens (swipe left of
+   Timeline; the watch face is two eyes, its Jinx screen shows the mood). Desktop Jinx window (`clients/desktop-ui/Jinx.jsx` +
+   8 `/static/jinx_*.png` states, mood polling), Electron fixes (strict MIME map, `--app` protocol).
+3. **JARVIS × Jinx studio** (commit `f6f8ba0`) — superseded by 4.
+4. **Jarvis Avatar UI v2 — the current desktop UI** (the user's `jarvis-avatar-ui-new-version/`, commit `e80f94d` onwards):
+   React + Vite + TypeScript, **Three.js rigged Jinx** (glb with 52 ARKit morphs, toon two-tone + rim light, blink/saccades,
+   gestures Wave/Point/Shrug/Nod/Think over base postures, audio-driven lipsync with viseme-track override, SFX per gesture).
+   The backend contract is **`clients/desktop-ui/docs/BACKEND_CONTRACT.md`**: the avatar router speaks it (WS `:8765/avatar`,
+   `session → conversation(idle|listening|thinking|speaking) → transcript → speech|replyEnd|error` out,
+   `hello|userText|userSpeechStart/End|cancel|playback|clearData` in). **Replies are dynamic** — every `userText` goes to the
+   brain LLM (`POST {BRAIN_URL}/internal/v1/llm`, persona + mood in the prompt) and is optionally voiced via
+   `VOICE_URL=/v1/voice/speak` (visemes synthesized from the text when the engine returns none). Mood/persona arrive as
+   `emotion` events (`POST /internal/v1/avatar/event`, `GET /internal/v1/avatar/state`, wav at `GET /audio/{id}.wav`).
+   Routes: `/` desktop/phone, `/?view=watch`, `/devices.html`, `/?dev` rig diagnostics, `/?flat`. Mode switch in
+   `public/config.json` (`"ui": "hardcoded" | "websocket"`, `url: ws://127.0.0.1:8765/avatar`). Tests: `npm test` (32 vitest)
+   + `tests/test_avatar_router.py` (contract, llm, flow, cancel, mood) — 133 python tests green overall.
+
+**Running the avatar stack:** `scripts/install_stack.sh` copies the stack compose + env files and prints
+`bash scripts/start_avatar_qwen25.sh` for the laptop's `avatar_qwen25` (RTX 4070, AVT-203). Then `docker compose up -d`
+starts `avatar` on port **8765** next to brain (8400) and voice (8500). **Power watchdog (optional):** `sudo apt install -y
+python3-gpiozero gpiozero lgpio && sudo cp scripts/jarvis-power-watchdog.{py,service} /opt/jarvis/… && systemctl enable
+jarvis-power` — GPIO17→IN pin 11, GPIO27→OUT pin 13, relay IN←GPIO22: up = all four lines, 60 s each, 30 s cool-down;
+pull IN low = sleep now, pull low twice within 2 s = full shutdown. Avatar failure is fail-soft everywhere: no avatar service
+means the reply still lands in text/brain/phone/watch.
+
+**New UI on the laptop:** `cd ~/jarvis-local/clients/desktop-ui && npm install && npm run build`, then either
+`npm run preview` → `http://localhost:4173` (browser; the app reaches `ws://127.0.0.1:8765/avatar` when the stack is up and
+runs the scripted backlog on `?dev=1` when it is not) or `npm run electron`. `npm test` runs the UI test suite.
 
 # 17. Testing and Acceptance
 

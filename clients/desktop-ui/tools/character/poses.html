@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf8"><body style="margin:0;background:#141a26"><script type="module">
+import * as T from 'three'; import {AvatarRig,MODEL} from '/src/render/AvatarRig.ts'; import {Workshop,cameraFor,BACKDROP,pillowTop,PILLOW,loungeTop} from '/src/render/Workshop.ts'; import {AvatarEngine} from '/src/core/engine.ts';
+const r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true}); r.setSize(innerWidth,innerHeight); r.shadowMap.enabled=true; r.shadowMap.type=T.PCFSoftShadowMap; document.body.append(r.domElement);
+const s=new T.Scene(); s.background=new T.Color(BACKDROP); const cam=new T.PerspectiveCamera(24,innerWidth/innerHeight,.05,30); let rig,ws;
+window.load=async u=>{rig=await AvatarRig.load(u); ws=new Workshop('medium'); s.add(rig.group,ws.group); window.rigScene=rig.scene; return 1};
+// a: {shot, posture, t, conv, emotion, i, gesture, gt, morphs, yaw, speech}
+window.shot=a=>{const e=new AvatarEngine(a.seed??7); const c=cameraFor(a.shot??'full',innerWidth/innerHeight); cam.position.set(c.x,c.y,c.z); if(a.yaw){const y=a.yaw*Math.PI/180;cam.position.set(Math.sin(y)*c.z,c.y,Math.cos(y)*c.z)} if(a.top){cam.position.set(0,c.z,.001-.4);cam.lookAt(0,0,-.4)}else cam.lookAt(c.x,c.look,a.lz??0);
+ e.conversation='idle'; const inp={camera:cam.position.toArray(),speech:null,userLevel:null}; const run=(n,g)=>{for(let i=0;i<n*60;i++){const p=e.update(1/60,inp); rig.apply(p); rig.surface=p.lounge>.9?(x,z)=>loungeTop(x,z,p.dent):null; rig.physics(1/60); ws.update(p,1/60); window.p=p}};
+ if(a.morphs)e.overrides.morphs=a.morphs; if(a.posture){e.setPosture(a.posture)} if(a.after)e.setPosture(a.after); if(a.emotion)e.setEmotion(a.emotion,a.i??1); if(a.conv)e.conversation=a.conv; run(a.t??1.5); if(a.then){e.setPosture(a.then); run(a.tt)} if(a.gesture){e.play(a.gesture); run(a.gt??.65)}
+ if(a.noblink)rig.scene.traverse(o=>{if(o.morphTargetDictionary){for(const n of['eyeBlinkL','eyeBlinkR'])o.morphTargetInfluences[o.morphTargetDictionary[n]]=a.emotion==='laughing'?.3:0}});
+ r.render(s,cam); return 1}; 
+// deepest point of the head and hands below the pillow and the mattress, in cm
+window.depth=()=>{const o={},v=new T.Vector3();rig.group.updateMatrixWorld(true);rig.scene.traverse(m=>{if(!m.isSkinnedMesh||!/face|ear|hair|hand|glove|body|trousers|leather|metal|grip|energy|braid|stripe/.test(m.name))return;let a=9,b=9,at=null,bt=null,x0=9,x1=-9,z0=9,z1=-9;const n=m.geometry.attributes.position.count;for(let i=0;i<n;i++){m.getVertexPosition(i,v);v.applyMatrix4(m.matrixWorld);x0=Math.min(x0,v.x);x1=Math.max(x1,v.x);z0=Math.min(z0,v.z);z1=Math.max(z1,v.z);if(Math.abs(v.x)<.98&&v.z<-.16&&Math.max(v.y-.42,v.z+.16)<b){b=Math.max(v.y-.42,v.z+.16);bt=[v.x,v.y,v.z].map(q=>+q.toFixed(2))}if(Math.abs(v.x-PILLOW.x)<PILLOW.w&&Math.abs(v.z-PILLOW.z)<PILLOW.d){const d=v.y-pillowTop(v.x,v.z,p.dent);if(d<a){a=d;at=[v.x,v.y,v.z].map(q=>+q.toFixed(3))}}}o[m.name]={pillow:+(a*100).toFixed(1),at,mattress:+(b*100).toFixed(1),bt,x:[+x0.toFixed(2),+x1.toFixed(2)],z:[+z0.toFixed(2),+z1.toFixed(2)]}});return o};
+window.applyPose=p=>{rig.apply(p);rig.group.updateMatrixWorld(true)};
+window.ready=1;
+</script>

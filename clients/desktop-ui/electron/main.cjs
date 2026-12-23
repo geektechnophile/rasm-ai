@@ -56,7 +56,8 @@ app.whenReady().then(() => {
   session.defaultSession.webRequest.onBeforeRequest((details, go) => {
     const url = details.url;
     const allowed = url.startsWith("app://") ||
-      url === `http://${API}/` || url.startsWith(`http://${API}/`) || url.startsWith(`ws://${API}/`);
+      url === `http://${API}/` || url.startsWith(`http://${API}/`) || url.startsWith(`ws://${API}/`) ||
+      url.startsWith("http://127.0.0.1:8765/") || url.startsWith("ws://127.0.0.1:8765/");   // the avatar stream
     if (!allowed) { go({ cancel: true }); return; }       // and the firewall watches too (section 5.4)
     go({});
   });
