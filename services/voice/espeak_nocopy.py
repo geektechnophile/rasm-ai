@@ -1,19 +1,24 @@
 """Load espeak in place: phonemizer's copy-to-temp dance cannot work in the sealed stack.
 
 phonemizer's EspeakAPI copies `libespeak-ng.so` into a temp directory and dlopens the copy,
-so the wrapper can exist twice in one process. In the JARVIS containers every writable mount
-is a tmpfs, and tmpfs files cannot be mapped executable ("failed to map segment from shared
-object") — so the copy can never load, on /tmp or /dev/shm alike. The voice service needs
-exactly one wrapper per process, so we load the shipped library where it already lies (the
-image filesystem, where phonemizer's own first load succeeds) and skip the copy.
+so the wrapper can exist twice in one process. The voice container runs with a read-only root
+filesystem and every writable mount is a noexec tmpfs (`/tmp`, `/dev/shm`, `/run`) — the copy
+can never be mapped executable ("failed to map segment from shared object"), on any of them.
+The shipped library itself loads fine from the image filesystem, and the voice service needs
+exactly one wrapper per process, so we load it where it lies and skip the copy.
 
-This is the phonemizer==3.6.0 `EspeakAPI.__init__` minus the copy; the package is pinned
-with its hashes in requirements.txt. Call `install()` once before any phonemization.
+This is the phonemizer==3.6.0 `EspeakAPI.__init__` minus the copy (the package is pinned in
+requirements.txt). The library stays loaded for the life of the process — kokoro's tokenizer
+dlopens the same file, so nothing here may terminate or dlclose it. Call `install()` once
+before any phonemization; it prints a marker line so `docker compose logs voice` can prove
+the patched loader is the one running.
 """
 import ctypes
 import shutil
 import tempfile
 import weakref
+
+MARKER = "espeak: loading libespeak-ng.so in place (phonemizer temp copy disabled)"
 
 
 def install():
@@ -37,12 +42,15 @@ def install():
             if self._library.espeak_Initialize(0x02, 0, data_path, 0) <= 0:
                 raise RuntimeError('failed to initialize espeak shared library')
         except BaseException:
-            if self._library is not None:
-                self._unload(self._library)
             shutil.rmtree(self._tempdir, ignore_errors=True)
             raise
-        weakref.finalize(self, self._delete, self._library, self._tempdir)
+        # phonemizer's own finalizer terminates and dlcloses the library it copied; ours is
+        # shared in place (kokoro's tokenizer dlopens the same file), so only the helper dir
+        # may ever be cleaned up here.
+        weakref.finalize(self, shutil.rmtree, self._tempdir, True)
         self._library_path = library_path
+        print(f"espeak: loaded in place from {library_path}", flush=True)
 
     espeak_api.EspeakAPI.__init__ = init
     espeak_api.EspeakAPI._jarvis_in_place = True
+    print(MARKER, flush=True)

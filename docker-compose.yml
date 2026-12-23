@@ -2,6 +2,9 @@ name: jarvis
 
 x-app: &app
   image: jarvis/app:2.0.0          # one image for all five services
+  build:                           # so `docker compose up -d --build voice` re-bakes code changes;
+    context: ./services            # scripts/setup_idempotent.sh still does the first build
+    target: app
   pull_policy: never               # runtime never downloads anything
   restart: unless-stopped
   user: "${JARVIS_USER:-1000:1000}"  # the owner of ./data, set by setup

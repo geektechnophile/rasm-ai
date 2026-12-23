@@ -972,14 +972,28 @@ defaults are correct inside the compose network. Avatar failure is fail-soft eve
 reply still lands in text/brain/phone/watch.
 
 **Voice troubleshooting:** if `docker compose logs voice` shows `failed to map segment from shared object`, the
-container was built before the no-copy fix: phonemizer 3.x copies `libespeak-ng.so` into a temp dir and dlopens the
-copy, and *every* writable mount in these containers is a noexec tmpfs (`/tmp`, `/dev/shm`, `/run`) — no directory
-can map that copy executable. The fix is `services/voice/espeak_nocopy.py`, which loads the shipped library in place
-on the image filesystem (phonemizer 3.6.0's `EspeakAPI.__init__` minus the copy) and is installed by `voice/tts.py`
-before the first phonemization. It ships in the image, so after `git pull` run `docker compose up -d --build voice`.
-The `BLOCKED subprocess.Popen` lines are the netguard seal refusing phonemizer's probes — expected and harmless.
-With the fix in, speech chunks carry real audio and the lips move with the words. **Stop** in the UI ends only the
-current reply; the next message speaks normally.
+voice container runs an image built before the no-copy fix. phonemizer 3.x copies `libespeak-ng.so` into a temp
+dir and dlopens the copy, but the voice container has a read-only root filesystem where every writable mount is a
+noexec tmpfs (`/tmp`, `/dev/shm`, `/run`) — that copy can never be mapped executable, anywhere. The fix is
+`services/voice/espeak_nocopy.py`: it replaces `EspeakAPI.__init__` (phonemizer 3.6.0, pinned) with the same code
+minus the copy — the shipped library loads in place from the image filesystem, where the load already works — and
+`voice/tts.py` installs it before the first phonemization. **The fix lives inside the image**, and the image is
+baked by `scripts/setup_idempotent.sh` (`docker build --target app -t jarvis/app:2.0.0 services`), so after
+`git pull` rebuild and recreate with:
+
+```bash
+docker build --target app -t jarvis/app:2.0.0 services   # or: docker compose up -d --build voice
+docker compose up -d voice
+docker compose logs voice | grep espeak                  # must show both marker lines
+```
+
+The two marker lines — `loading libespeak-ng.so in place` at startup and `loaded in place from ...` at the first
+spoken reply — prove the patched loader is the one running. If the logs still show `api.py` line 82
+`LoadLibrary(str(espeak_copy))`, the image is stale: rebuild it. (Before January 2026 the main compose file had
+no `build:` section and `docker compose up -d --build` silently reused the old image — that is how a rebuild can
+appear to change nothing. The section is there now.) The `BLOCKED subprocess.Popen` lines are the netguard seal
+refusing phonemizer's probes — expected and harmless. With the fix in, speech chunks carry real audio and the lips
+move with the words. **Stop** in the UI ends only the current reply; the next message speaks normally.
 
 **New UI on the laptop:** `cd ~/jarvis-local/clients/desktop-ui && npm install && npm run build`, then either
 `npm run preview` → `http://localhost:4173` (browser; the app reaches `ws://127.0.0.1:8765/avatar` when the stack is up and
