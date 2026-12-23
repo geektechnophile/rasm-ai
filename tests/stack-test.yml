@@ -1,0 +1,24 @@
+# Test-only override for this sandbox: stand-in images, no GPU reservation. On the laptop, do not use this file.
+#   docker compose -f docker-compose.yml -f tests/stack-test.yml up -d
+services:
+  ollama:
+    image: standin/fakes:1
+    command: ["python", "/server.py", "ollama"]
+    entrypoint: []
+    deploy: !reset {}                       # no GPU here
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:11434/api/ps', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  qdrant:
+    image: standin/fakes:1
+    command: ["python", "/server.py", "qdrant"]
+    entrypoint: []
+  gateway:
+    image: standin/fakes:1
+    entrypoint: ["caddy"]
+    command: ["run", "--config", "/etc/caddy/Caddyfile"]
+  voice:
+    environment:
+      VOICE_FAKE: "1"                    # demo stand-ins for the two models, which cannot be fetched here

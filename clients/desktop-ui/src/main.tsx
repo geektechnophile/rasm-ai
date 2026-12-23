@@ -1,0 +1,10 @@
+import { createRoot } from 'react-dom/client';
+import '@fontsource-variable/familjen-grotesk';
+import './ui/styles.css';
+import { loadConfig } from './backend';
+import { createSession } from './platform/session';
+import { Dock } from './ui/Dock';
+import { Watch } from './ui/Watch';
+const q = new URLSearchParams(location.search), isWatch = q.get('view') === 'watch' || (q.get('view') !== 'dock' && Math.min(innerWidth, innerHeight) <= 260);
+void loadConfig().then(c => { const s = createSession(c); document.title = c.assistantName; createRoot(document.getElementById('root')!).render(isWatch ? <Watch s={s} /> : <Dock s={s} />); });
+if ('serviceWorker' in navigator && import.meta.env.PROD) addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });

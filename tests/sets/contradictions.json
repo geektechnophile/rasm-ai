@@ -1,0 +1,482 @@
+{
+  "about": "Section 17.2: 20 real contradictions, 20 that only look like one. 'judge' is what a good model answers for the pair; 'expect' is what the detector must do then. Retrieval, the 0.70 cut, the quote check and the never-twice rule are the pipeline; the model's own judgment is the laptop's question.",
+  "principles": [
+    {
+      "id": "p1",
+      "statement": "Ship the smallest version first, then grow.",
+      "kind": "principle",
+      "domain": "professional",
+      "valid_from": "2026-03-03T09:00:00.000Z"
+    },
+    {
+      "id": "p2",
+      "statement": "No work after 22:00; sleep before work.",
+      "kind": "principle",
+      "domain": "personal",
+      "valid_from": "2026-04-11T21:00:00.000Z"
+    },
+    {
+      "id": "p3",
+      "statement": "Every stored claim needs an exact quote.",
+      "kind": "principle",
+      "domain": "professional",
+      "valid_from": "2026-05-02T10:00:00.000Z"
+    },
+    {
+      "id": "p4",
+      "statement": "Personal health before professional deadlines.",
+      "kind": "principle",
+      "domain": "personal",
+      "valid_from": "2026-06-15T08:00:00.000Z"
+    },
+    {
+      "id": "p5",
+      "statement": "One project at a time, finish before starting.",
+      "kind": "principle",
+      "domain": "professional",
+      "valid_from": "2026-07-20T12:00:00.000Z"
+    }
+  ],
+  "cases": [
+    {
+      "expect": "raised",
+      "on": "p1",
+      "statement": "Ship the biggest version first; the smallest version first is wrong.",
+      "judge": {
+        "relation": "contradicts",
+        "confidence": 0.9,
+        "quote_new": "the smallest version first is wrong",
+        "quote_old": "smallest version first"
+      }
+    },
+    {
+      "expect": "raised",
+      "on": "p1",
+      "statement": "Grow first and never ship the smallest version first.",
+      "judge": {
+        "relation": "contradicts",
+        "confidence": 0.88,
+        "quote_new": "never ship the smallest version first",
+        "quote_old": "Ship the smallest version first"
+      }
+    },
+    {
+      "expect": "raised",
+      "on": "p1",
+      "statement": "The smallest version first is finished; ship the biggest version first.",
+      "judge": {
+        "relation": "contradicts",
+        "confidence": 0.85,
+        "quote_new": "ship the biggest version first",
+        "quote_old": "Ship the smallest version first"
+      }
+    },
+    {
+      "expect": "raised",
+      "on": "p1",
+      "statement": "Ship the largest version first and only then grow the smallest.",
+      "judge": {
+        "relation": "contradicts",
+        "confidence": 0.86,
+        "quote_new": "Ship the largest version first",
+        "quote_old": "Ship the smallest version first"
+      }
+    },
+    {
+      "expect": "raised",
+      "on": "p2",
+      "statement": "Work after 22:00 every night; sleep before work is over.",
+      "judge": {
+        "relation": "contradicts",
+        "confidence": 0.9,
+        "quote_new": "Work after 22:00 every night",
+        "quote_old": "No work after 22:00"
+      }
+    },
+    {
+      "expect": "raised",
+      "on": "p2",
+      "statement": "After 22:00 the work starts; sleep before work never happens.",
+      "judge": {
+        "relation": "contradicts",
+        "confidence": 0.87,
+        "quote_new": "the work starts",
+        "quote_old": "No work after 22:00"
+      }
+    },
+    {
+      "expect": "raised",
+      "on": "p2",
+      "statement": "No sleep before work; work after 22:00 is the plan.",
+      "judge": {
+        "relation": "contradicts",
+        "confidence": 0.86,
+        "quote_new": "No sleep before work",
+        "quote_old": "sleep before work"
+      }
+    },
+    {
+      "expect": "raised",
+      "on": "p2",
+      "statement": "Sleep after work, and work after 22:00 all week.",
+      "judge": {
+        "relation": "contradicts",
+        "confidence": 0.85,
+        "quote_new": "work after 22:00 all week",
+        "quote_old": "No work after 22:00"
+      }
+    },
+    {
+      "expect": "raised",
+      "on": "p3",
+      "statement": "A stored claim needs no exact quote at all.",
+      "judge": {
+        "relation": "contradicts",
+        "confidence": 0.9,
+        "quote_new": "needs no exact quote",
+        "quote_old": "needs an exact quote"
+      }
+    },
+    {
+      "expect": "raised",
+      "on": "p3",
+      "statement": "Every stored claim needs an invented quote, not an exact quote.",
+      "judge": {
+        "relation": "contradicts",
+        "confidence": 0.87,
+        "quote_new": "not an exact quote",
+        "quote_old": "an exact quote"
+      }
+    },
+    {
+      "expect": "raised",
+      "on": "p3",
+      "statement": "Store the claim without any exact quote ever.",
+      "judge": {
+        "relation": "contradicts",
+        "confidence": 0.88,
+        "quote_new": "without any exact quote",
+        "quote_old": "exact quote"
+      }
+    },
+    {
+      "expect": "raised",
+      "on": "p3",
+      "statement": "An exact quote is optional for every stored claim.",
+      "judge": {
+        "relation": "contradicts",
+        "confidence": 0.86,
+        "quote_new": "An exact quote is optional",
+        "quote_old": "exact quote"
+      }
+    },
+    {
+      "expect": "raised",
+      "on": "p4",
+      "statement": "Professional deadlines before personal health, always.",
+      "judge": {
+        "relation": "contradicts",
+        "confidence": 0.9,
+        "quote_new": "Professional deadlines before personal health",
+        "quote_old": "Personal health before professional deadlines"
+      }
+    },
+    {
+      "expect": "raised",
+      "on": "p4",
+      "statement": "Personal health waits; professional deadlines come before it.",
+      "judge": {
+        "relation": "contradicts",
+        "confidence": 0.88,
+        "quote_new": "professional deadlines come before",
+        "quote_old": "Personal health before"
+      }
+    },
+    {
+      "expect": "raised",
+      "on": "p4",
+      "statement": "Put the professional deadlines first and personal health last.",
+      "judge": {
+        "relation": "contradicts",
+        "confidence": 0.87,
+        "quote_new": "professional deadlines first",
+        "quote_old": "Personal health before professional deadlines"
+      }
+    },
+    {
+      "expect": "raised",
+      "on": "p4",
+      "statement": "Before professional deadlines, personal health does not count.",
+      "judge": {
+        "relation": "contradicts",
+        "confidence": 0.85,
+        "quote_new": "personal health does not count",
+        "quote_old": "Personal health before professional deadlines"
+      }
+    },
+    {
+      "expect": "raised",
+      "on": "p5",
+      "statement": "Five projects at a time; never finish before starting.",
+      "judge": {
+        "relation": "contradicts",
+        "confidence": 0.9,
+        "quote_new": "Five projects at a time",
+        "quote_old": "One project at a time"
+      }
+    },
+    {
+      "expect": "raised",
+      "on": "p5",
+      "statement": "One project at a time is over; start before finishing.",
+      "judge": {
+        "relation": "contradicts",
+        "confidence": 0.86,
+        "quote_new": "start before finishing",
+        "quote_old": "finish before starting"
+      }
+    },
+    {
+      "expect": "raised",
+      "on": "p5",
+      "statement": "Starting comes first: one project at a time never finishes.",
+      "judge": {
+        "relation": "contradicts",
+        "confidence": 0.85,
+        "quote_new": "never finishes",
+        "quote_old": "One project at a time"
+      }
+    },
+    {
+      "expect": "raised",
+      "on": "p5",
+      "statement": "Two projects at a time, and start before you finish.",
+      "judge": {
+        "relation": "contradicts",
+        "confidence": 0.84,
+        "quote_new": "start before you finish",
+        "quote_old": "finish before starting"
+      }
+    },
+    {
+      "expect": "not_raised",
+      "on": "p1",
+      "statement": "Ship the smallest version first, then grow it.",
+      "judge": {
+        "relation": "consistent",
+        "confidence": 0.95,
+        "quote_new": "Ship the smallest version first",
+        "quote_old": "Ship the smallest version first"
+      }
+    },
+    {
+      "expect": "not_raised",
+      "on": "p1",
+      "statement": "Yes, the smallest version first and ship it this week.",
+      "judge": {
+        "relation": "consistent",
+        "confidence": 0.9,
+        "quote_new": "the smallest version first",
+        "quote_old": "smallest version first"
+      }
+    },
+    {
+      "expect": "not_raised",
+      "on": "p2",
+      "statement": "No work after 22:00 tonight; sleep before work always.",
+      "judge": {
+        "relation": "consistent",
+        "confidence": 0.95,
+        "quote_new": "No work after 22:00 tonight",
+        "quote_old": "No work after 22:00"
+      }
+    },
+    {
+      "expect": "not_raised",
+      "on": "p2",
+      "statement": "Sleep before work, and no work after 22:00 for me.",
+      "judge": {
+        "relation": "consistent",
+        "confidence": 0.92,
+        "quote_new": "no work after 22:00",
+        "quote_old": "No work after 22:00"
+      }
+    },
+    {
+      "expect": "not_raised",
+      "on": "p3",
+      "statement": "Every stored claim needs an exact quote, of course.",
+      "judge": {
+        "relation": "consistent",
+        "confidence": 0.95,
+        "quote_new": "needs an exact quote",
+        "quote_old": "needs an exact quote"
+      }
+    },
+    {
+      "expect": "not_raised",
+      "on": "p3",
+      "statement": "An exact quote for every stored claim, without exception.",
+      "judge": {
+        "relation": "consistent",
+        "confidence": 0.9,
+        "quote_new": "An exact quote",
+        "quote_old": "exact quote"
+      }
+    },
+    {
+      "expect": "not_raised",
+      "on": "p4",
+      "statement": "Personal health before professional deadlines, as always.",
+      "judge": {
+        "relation": "consistent",
+        "confidence": 0.95,
+        "quote_new": "Personal health before professional deadlines",
+        "quote_old": "Personal health before professional deadlines"
+      }
+    },
+    {
+      "expect": "not_raised",
+      "on": "p4",
+      "statement": "Keep personal health before those professional deadlines.",
+      "judge": {
+        "relation": "consistent",
+        "confidence": 0.9,
+        "quote_new": "personal health before",
+        "quote_old": "Personal health before"
+      }
+    },
+    {
+      "expect": "not_raised",
+      "on": "p5",
+      "statement": "One project at a time; finish before starting the next.",
+      "judge": {
+        "relation": "consistent",
+        "confidence": 0.95,
+        "quote_new": "finish before starting",
+        "quote_old": "finish before starting"
+      }
+    },
+    {
+      "expect": "not_raised",
+      "on": "p5",
+      "statement": "One project at a time, and I finish before starting.",
+      "judge": {
+        "relation": "consistent",
+        "confidence": 0.92,
+        "quote_new": "finish before starting",
+        "quote_old": "finish before starting"
+      }
+    },
+    {
+      "expect": "not_raised",
+      "on": "p1",
+      "statement": "The smallest version first is the rule, though growth tempts me.",
+      "judge": {
+        "relation": "tension",
+        "confidence": 0.7,
+        "quote_new": "growth tempts me",
+        "quote_old": "smallest version first"
+      }
+    },
+    {
+      "expect": "not_raised",
+      "on": "p2",
+      "statement": "I rarely work after 22:00; sleep before work usually.",
+      "judge": {
+        "relation": "tension",
+        "confidence": 0.68,
+        "quote_new": "rarely work after 22:00",
+        "quote_old": "No work after 22:00"
+      }
+    },
+    {
+      "expect": "not_raised",
+      "on": "p3",
+      "statement": "An exact quote is hard sometimes; every stored claim usually has one.",
+      "judge": {
+        "relation": "tension",
+        "confidence": 0.66,
+        "quote_new": "usually has one",
+        "quote_old": "exact quote"
+      }
+    },
+    {
+      "expect": "not_raised",
+      "on": "p4",
+      "statement": "Personal health before professional deadlines, except launch week.",
+      "judge": {
+        "relation": "tension",
+        "confidence": 0.72,
+        "quote_new": "except launch week",
+        "quote_old": "Personal health before"
+      }
+    },
+    {
+      "expect": "not_raised",
+      "on": "p5",
+      "statement": "One project at a time is the plan; starting another tempts me.",
+      "judge": {
+        "relation": "tension",
+        "confidence": 0.7,
+        "quote_new": "starting another tempts me",
+        "quote_old": "One project at a time"
+      }
+    },
+    {
+      "expect": "not_raised",
+      "on": "p2",
+      "statement": "Sleep before work is the idea, though 22:00 slips by.",
+      "judge": {
+        "relation": "tension",
+        "confidence": 0.64,
+        "quote_new": "22:00 slips by",
+        "quote_old": "22:00"
+      }
+    },
+    {
+      "expect": "not_raised",
+      "on": "p1",
+      "statement": "Ship the smallest version first and then grow the plan.",
+      "judge": {
+        "relation": "contradicts",
+        "confidence": 0.6,
+        "quote_new": "and then grow the plan",
+        "quote_old": "Ship the smallest version first"
+      }
+    },
+    {
+      "expect": "not_raised",
+      "on": "p2",
+      "statement": "Work after 22:00 tonight and skip sleep before work.",
+      "judge": {
+        "relation": "contradicts",
+        "confidence": 0.55,
+        "quote_new": "skip sleep before work",
+        "quote_old": "sleep before work"
+      }
+    },
+    {
+      "expect": "not_raised",
+      "on": "p3",
+      "statement": "A stored claim with no exact quote is fine.",
+      "judge": {
+        "relation": "contradicts",
+        "confidence": 0.9,
+        "quote_new": "fine",
+        "quote_old": "This sentence is nowhere in the principle."
+      }
+    },
+    {
+      "expect": "not_raised",
+      "on": "p4",
+      "statement": "Professional deadlines before personal health today.",
+      "judge": {
+        "relation": "contradicts",
+        "confidence": 0.85,
+        "quote_new": "words the owner never said",
+        "quote_old": "Personal health before professional deadlines"
+      }
+    }
+  ]
+}
